@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0b3d91">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Taxi">
+  <title>Fahrt bestellen</title>
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="icons/icon-180.png">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body class="home">
+  <main>
+    <h1>Wohin möchtest du fahren?</h1>
+    <p id="hint" class="hint">Knopf drücken. Dann in Uber auf <strong>„Bestätigen“</strong> tippen.</p>
+
+    <nav id="destinations" class="destinations" aria-label="Ziele"></nav>
+
+    <a id="call" class="btn btn-call" hidden></a>
+
+    <section id="not-configured" class="not-configured" hidden>
+      <p>Diese App ist noch nicht eingerichtet.</p>
+      <a class="btn btn-small" href="einrichten.html">Jetzt einrichten</a>
+    </section>
+  </main>
+
+  <!-- Für die Familie: 2 Sekunden gedrückt halten öffnet die Einrichtung -->
+  <button id="settings" class="settings" type="button" aria-label="Einrichten (2 Sekunden gedrückt halten)">⚙︎</button>
+
+  <div id="overlay" class="overlay" hidden aria-live="polite">
+    <p id="overlay-title"></p>
+    <p id="overlay-sub" class="overlay-sub"></p>
+    <button id="overlay-help" class="btn btn-overlay" type="button" hidden></button>
+    <a id="overlay-call" class="btn btn-call" hidden></a>
+    <button id="overlay-close" class="btn btn-small" type="button">Zurück</button>
+  </div>
+
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,49 @@
+# Oma-Taxi (simple-Uber)
+
+Vereinfachte Oberfläche für eine Seniorin: 1–4 große Ziel-Knöpfe, die die echte
+Uber-App mit fertig eingetragenem Ziel öffnen (Deeplink), plus ein Anruf-Knopf.
+Der Nutzer baut das auch, um das Arbeiten mit KI zu lernen: Entscheidungen kurz
+begründen und Lernpunkte nennen.
+
+## Harte Regeln
+- **Nur offizielle Uber-Wege** (dokumentierte Deeplinks, später evtl. Guest Rides API).
+  Kein Scraping, keine Browser-Automatisierung, kein Reverse Engineering: das verstößt
+  gegen die AGB und Omas Konto könnte gesperrt werden.
+- **Keine persönlichen Daten im Code.** Adressen und Telefonnummer liegen nur im
+  localStorage des Geräts (`js/config.js`). Der Code soll öffentlich hostbar sein.
+- **Senioren-UX:** Schrift ≥ 1.3rem auf der Startseite, Knöpfe groß, max. 4 Ziele,
+  keine Pop-ups, keine Rückfragen, keine Scroll-Pflicht. Einrichtung ist versteckt
+  (Zahnrad 2 s gedrückt halten oder `einrichten.html` direkt).
+- Kein Build-Schritt, kein Framework: reines HTML/CSS/JS (ES-Module).
+
+## Zielgerät
+Omas iPhone hat einen Home-Button mit Touch ID (6s/7/8/SE2/SE3, Modell unbekannt).
+Uber braucht iOS ≥ 16.2, 6s/7 enden bei iOS 15. Deshalb muss der Code **iOS 15
+Safari** unterstützen: kein `Object.hasOwn`, kein `Array.prototype.at`, kein
+`structuredClone`, kein `:has()`; `dvh` nur mit `vh`-Fallback. Kleinster Bildschirm
+375×667: die Startseite muss dort ohne Scrollen passen.
+
+## Aufbau
+- `index.html` + `js/app.js`: Startseite für Oma (`?demo=1` zeigt Beispielziele).
+  Modus `uber` (Deeplink) oder `familie` (Hilferuf), wählbar in der Einrichtung.
+- `einrichten.html` + `js/setup.js`: Einrichtung für die Familie (Geocoding über Nominatim/OSM)
+- `antworten.html` + `js/reply.js`: Antwort-Seite für die Familie. Kanal steht im Hash `#t=`
+- `js/help.js`: Hilferuf über ntfy.sh (Themen `<kanal>-hilfe` / `<kanal>-antwort`).
+  ntfy.sh macht Nachrichten erst nach ca. 0,5 s abrufbar, also nicht direkt nach dem Senden pollen.
+- `js/uber-link.js`: Deeplink-Bau, reine Funktionen. Formate `ul`, `scheme`, `looking`, `auto`
+- `js/config.js`: Laden, Speichern und Validieren der Einstellungen
+- `sw.js`: Offline-Cache (network-first). Bei neuen Dateien `SHELL` und `CACHE` anpassen
+- `tests/`: `npm test` (node:test, kein npm install nötig)
+
+## Befehle
+- Tests: `npm test`
+- Lokal starten: `npm start` → http://localhost:8080 (Handy im selben WLAN: http://<PC-IP>:8080)
+
+## Deployment
+GitHub Pages aus `main` (Repo `kimbet/oma-taxi`, öffentlich): https://kimbet.github.io/oma-taxi/
+
+## Stand / Roadmap
+- [x] Stufe 2a: Ziel-Knöpfe per Deeplink, Anruf-Knopf, Einrichtung, PWA
+- [x] Stufe 2b: Hilferuf über ntfy.sh und Antwort-Seite (End-to-End gegen ntfy.sh getestet)
+- [x] Hosting per GitHub Pages
+- [ ] Auf Omas echtem iPhone testen (Checkliste in README.md), Link-Format und Modus festlegen

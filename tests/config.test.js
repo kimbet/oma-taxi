@@ -1,0 +1,54 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { parseCoords, normalizeConfig, isUsable, MAX_DESTINATIONS, DEMO_CONFIG } from '../js/config.js';
+
+test('Koordinaten aus Google Maps (Punkt, Komma-getrennt)', () => {
+  assert.deepEqual(parseCoords('52.5219, 13.4132'), { lat: 52.5219, lng: 13.4132 });
+  assert.deepEqual(parseCoords('  52.5219,13.4132 '), { lat: 52.5219, lng: 13.4132 });
+});
+
+test('Koordinaten mit deutschem Dezimalkomma', () => {
+  assert.deepEqual(parseCoords('52,5219 13,4132'), { lat: 52.5219, lng: 13.4132 });
+  assert.deepEqual(parseCoords('52,5219; 13,4132'), { lat: 52.5219, lng: 13.4132 });
+});
+
+test('ganze Zahlen und negative Werte', () => {
+  assert.deepEqual(parseCoords('52, 13'), { lat: 52, lng: 13 });
+  assert.deepEqual(parseCoords('-33.86, 151.2'), { lat: -33.86, lng: 151.2 });
+});
+
+test('Unsinn und Werte außerhalb des Bereichs ergeben null', () => {
+  for (const bad of ['', 'Berlin', '52.5', '95, 13', '52, 200', null, undefined]) {
+    assert.equal(parseCoords(bad), null, String(bad));
+  }
+});
+
+test('normalizeConfig verkraftet kaputte Daten', () => {
+  const cfg = normalizeConfig({ contact: 'x', linkFormat: 'evil', destinations: [{ label: 5 }] });
+  assert.equal(cfg.contact.name, '');
+  assert.equal(cfg.linkFormat, 'auto');
+  assert.equal(cfg.destinations.length, 1);
+  assert.equal(isUsable(cfg.destinations[0]), false);
+  assert.deepEqual(normalizeConfig(null).destinations, []);
+});
+
+test('normalizeConfig begrenzt Anzahl der Ziele und Länge der Beschriftung', () => {
+  const many = Array.from({ length: 9 }, () => ({ label: 'x'.repeat(50), lat: 1, lng: 1 }));
+  const cfg = normalizeConfig({ destinations: many });
+  assert.equal(cfg.destinations.length, MAX_DESTINATIONS);
+  assert.equal(cfg.destinations[0].label.length, 24);
+});
+
+test('Hilferuf-Einstellungen: sichere Standardwerte', () => {
+  const cfg = normalizeConfig({});
+  assert.equal(cfg.mode, 'uber');
+  assert.deepEqual(cfg.help, { person: '', channel: '', sendLocation: true });
+  const set = normalizeConfig({ mode: 'familie', help: { person: ' Erna ', channel: 'oma-x', sendLocation: false } });
+  assert.equal(set.mode, 'familie');
+  assert.deepEqual(set.help, { person: 'Erna', channel: 'oma-x', sendLocation: false });
+  assert.equal(normalizeConfig({ mode: 'quatsch' }).mode, 'uber');
+});
+
+test('Demo-Ziele sind alle gültig', () => {
+  assert.ok(DEMO_CONFIG.destinations.every(isUsable));
+});

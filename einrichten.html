@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#0b3d91">
+  <title>Einrichten – Fahrt bestellen</title>
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body class="setup">
+  <main>
+    <h1>Einrichten</h1>
+    <p>Diese Seite ist für die Familie, nicht für Oma. Alles wird <strong>nur auf diesem Gerät</strong> gespeichert.</p>
+
+    <form id="form" novalidate>
+      <fieldset>
+        <legend>Anruf-Knopf</legend>
+        <label>Name <input name="contactName" placeholder="z. B. Anna" maxlength="20" autocomplete="off"></label>
+        <label>Telefonnummer <input name="contactPhone" type="tel" placeholder="+49 170 1234567" autocomplete="off"></label>
+      </fieldset>
+
+      <div id="slots"></div>
+
+      <fieldset>
+        <legend>Hilferuf an die Familie</legend>
+        <p class="help">Damit kann Oma per Knopfdruck Bescheid geben, und du bestellst das Auto für sie. Die Nachricht kommt als Push auf dein Handy, über den kostenlosen Dienst ntfy.sh.</p>
+        <label>Wer nutzt die App? <input name="person" placeholder="Oma" maxlength="20" autocomplete="off"></label>
+        <label>Was passiert beim Drücken eines Ziel-Knopfs?
+          <select name="mode">
+            <option value="uber">Uber öffnet sich mit dem Ziel (Hilferuf nur, wenn Uber nicht aufgeht)</option>
+            <option value="familie">Die Familie bekommt Bescheid und bestellt (z. B. wenn Uber auf dem Handy nicht läuft)</option>
+          </select>
+        </label>
+        <label class="check"><input type="checkbox" name="sendLocation"> Omas Standort mitschicken (das iPhone fragt beim ersten Mal nach der Erlaubnis)</label>
+        <label>Kanal-Code (geheim halten, wer ihn kennt, kann mitlesen)
+          <input name="channel" placeholder="wird erzeugt" autocomplete="off" spellcheck="false">
+        </label>
+        <div class="actions">
+          <button type="button" id="channel-new" class="btn btn-secondary">Neuen Kanal-Code erzeugen</button>
+        </div>
+        <ol id="help-steps" class="steps" hidden>
+          <li>Auf <strong>deinem</strong> Handy die App <strong>„ntfy“</strong> installieren (App Store / Google Play).</li>
+          <li>In ntfy auf „+“ tippen und dieses Thema abonnieren: <code id="help-topic"></code> <button type="button" class="btn btn-secondary btn-inline" data-copy="help-topic">Kopieren</button></li>
+          <li>Speichern, dann hier testen: <button type="button" id="help-test" class="btn btn-secondary btn-inline">Test-Nachricht an mich senden</button></li>
+          <li>Ein Tipp auf die Push-Nachricht öffnet deine Antwort-Seite: <a id="reply-link" target="_blank" rel="noopener"></a></li>
+        </ol>
+      </fieldset>
+
+      <fieldset>
+        <legend>Link-Format</legend>
+        <select name="linkFormat" id="linkFormat"></select>
+        <p class="help">Falls Uber zwar aufgeht, aber das Ziel nicht übernimmt: anderes Format wählen und mit „Uber-Link testen“ prüfen.</p>
+      </fieldset>
+
+      <div class="actions">
+        <button type="submit" class="btn btn-primary">Speichern</button>
+        <a class="btn btn-secondary" href="index.html">Zur Startseite</a>
+      </div>
+      <p id="status" class="status" role="status"></p>
+    </form>
+
+    <details class="backup">
+      <summary>Sicherung (Einstellungen exportieren/importieren)</summary>
+      <p class="help">Auf dem iPhone die App unbedingt zum Home-Bildschirm hinzufügen – sonst kann Safari die Einstellungen nach einigen Wochen löschen.</p>
+      <textarea id="backup" rows="8" spellcheck="false"></textarea>
+      <div class="actions">
+        <button type="button" id="backup-export" class="btn btn-secondary">Aktuelle Einstellungen anzeigen</button>
+        <button type="button" id="backup-import" class="btn btn-secondary">Aus Text übernehmen</button>
+      </div>
+    </details>
+  </main>
+
+  <template id="slot-template">
+    <fieldset class="slot">
+      <legend></legend>
+      <label>Beschriftung <input data-field="label" placeholder="z. B. Nach Hause" maxlength="24" autocomplete="off"></label>
+      <label>Symbol <select data-field="icon"></select></label>
+      <label>Adresse <input data-field="address" placeholder="Straße Nr., PLZ Ort" autocomplete="off"></label>
+      <button type="button" data-action="search" class="btn btn-secondary">Koordinaten suchen (OpenStreetMap)</button>
+      <label>Koordinaten <input data-field="coords" placeholder="52.5219, 13.4132" inputmode="decimal" autocomplete="off"></label>
+      <p class="help" data-out="found"></p>
+      <p class="links" data-out="links" hidden>
+        <a data-out="map" target="_blank" rel="noopener">Auf Karte prüfen</a> ·
+        <a data-out="test">Uber-Link testen</a>
+      </p>
+      <code class="url" data-out="url"></code>
+    </fieldset>
+  </template>
+
+  <script type="module" src="js/setup.js"></script>
+</body>
+</html>

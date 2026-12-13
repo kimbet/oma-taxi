@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#1b6e36">
+  <meta name="robots" content="noindex">
+  <title>Antworten – Oma-Taxi</title>
+  <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body class="setup">
+  <main>
+    <h1>Antworten</h1>
+
+    <section id="no-channel" hidden>
+      <p>Diese Seite öffnest du am besten mit einem Tipp auf die Push-Nachricht in der ntfy-App. Oder hier den Kanal-Code aus der Einrichtung einfügen:</p>
+      <label>Kanal-Code <input id="channel-input" autocomplete="off" spellcheck="false"></label>
+      <div class="actions"><button type="button" id="channel-save" class="btn btn-primary">Übernehmen</button></div>
+    </section>
+
+    <section id="reply" hidden>
+      <fieldset>
+        <legend>Antwort an Oma</legend>
+        <p class="help">Erscheint groß auf Omas Bildschirm, solange sie auf Antwort wartet.</p>
+        <div class="actions">
+          <button type="button" class="btn btn-primary" data-reply="✓ Das Auto ist bestellt. Es kommt gleich.">Auto ist bestellt</button>
+          <button type="button" class="btn btn-secondary" data-reply="📞 Ich rufe dich gleich an.">Ich rufe an</button>
+          <button type="button" class="btn btn-secondary" data-reply="🚗 Ich hole dich selbst ab.">Ich hole dich ab</button>
+        </div>
+        <label>Eigene Nachricht
+          <input id="reply-text" maxlength="120" placeholder="z. B. Weißer VW, Kennzeichen B-XY 123, kommt um 14:05" autocomplete="off">
+        </label>
+        <div class="actions"><button type="button" id="reply-send" class="btn btn-primary">Senden</button></div>
+        <p id="status" class="status" role="status"></p>
+        <p class="help" id="last-reply"></p>
+      </fieldset>
+
+      <h2>Anfragen (letzte 24 Stunden)</h2>
+      <div id="requests"><p class="help">Lädt …</p></div>
+    </section>
+  </main>
+
+  <template id="request-template">
+    <article class="card">
+      <h3 data-out="title"></h3>
+      <p class="help" data-out="time"></p>
+      <p class="pre" data-out="message"></p>
+      <p class="links" data-out="links"></p>
+    </article>
+  </template>
+
+  <script type="module" src="js/reply.js"></script>
+</body>
+</html>

@@ -30,6 +30,9 @@ Safari** unterstützen: kein `Object.hasOwn`, kein `Array.prototype.at`, kein
 - `antworten.html` + `js/reply.js`: Antwort-Seite für die Familie. Kanal steht im Hash `#t=`
 - `js/help.js`: Hilferuf über ntfy.sh (Themen `<kanal>-hilfe` / `<kanal>-antwort`).
   ntfy.sh macht Nachrichten erst nach ca. 0,5 s abrufbar, also nicht direkt nach dem Senden pollen.
+  Omas App zeigt **jede** neue Antwort der letzten 30 min (auch ohne eigenen Hilferuf), sobald
+  sie sichtbar ist. Nach „OK“ gilt sie als gesehen (`oma-taxi-reply-seen`). Antworten erzeugen
+  keine Push-Nachricht bei der Familie, nur das Thema `-hilfe` ist abonniert.
 - `js/uber-link.js`: Deeplink-Bau, reine Funktionen. Formate `ul`, `scheme`, `looking`, `auto`
 - `js/config.js`: Laden, Speichern und Validieren der Einstellungen
 - `sw.js`: Offline-Cache (network-first). Bei neuen Dateien `SHELL` und `CACHE` anpassen
@@ -38,6 +41,9 @@ Safari** unterstützen: kein `Object.hasOwn`, kein `Array.prototype.at`, kein
 ## Befehle
 - Tests: `npm test`
 - Lokal starten: `npm start` → http://localhost:8080 (Handy im selben WLAN: http://<PC-IP>:8080)
+- Browser-End-to-End (echter Edge headless + ntfy.sh): `npm run e2e` (live) bzw.
+  `npm run e2e -- http://127.0.0.1:8080/` (lokal). **Vor jedem Push lokal laufen lassen**;
+  Unit-Tests allein haben den Antwort-Fehler nicht gefunden. `E2E_DEBUG=1` gibt Diagnose aus.
 
 ## Deployment
 GitHub Pages aus `main` (Repo `kimbet/oma-taxi`, öffentlich): https://kimbet.github.io/oma-taxi/

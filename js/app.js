@@ -4,13 +4,16 @@
 
 import { loadConfig, isUsable } from './config.js';
 import { buildUberLink, resolveFormat } from './uber-link.js';
-import { buildHelpRequest, isValidChannel, publish, poll, topics, sinceDuration } from './help.js';
+import {
+  buildHelpRequest, isValidChannel, publish, poll, topics, newestReplyWindowStart, isNewerThanSeen,
+} from './help.js';
 
 const LONG_PRESS_MS = 2000;
 const UBER_OPEN_TIMEOUT_MS = 4000;
 const POLL_MS = 5000;
 const LOCATION_TIMEOUT_MS = 15000;
 const PENDING_KEY = 'oma-taxi-pending';
+const SEEN_KEY = 'oma-taxi-reply-seen';
 const PENDING_MAX_AGE_MS = 3 * 60 * 60 * 1000;
 
 const config = loadConfig();
@@ -78,7 +81,7 @@ function setupCallLink(el) {
 
 // ---------- Overlay (Statusanzeige) ----------
 
-let overlayState = null; // null | opening | notopened | sending | pending | error
+let overlayState = null; // null | opening | notopened | sending | pending | reply | error
 let currentDest = null;
 
 function setOverlay(state, { title, sub = '', help = false, call = false }) {
@@ -88,14 +91,16 @@ function setOverlay(state, { title, sub = '', help = false, call = false }) {
   $('overlay-help').hidden = !help;
   $('overlay-call').hidden = !(call && config.contact.phone);
   $('overlay-close').hidden = state === 'sending';
+  $('overlay-close').textContent = state === 'reply' ? 'OK' : 'Zurück';
   $('overlay').hidden = false;
 }
 
 function closeOverlay() {
+  if (overlayState === 'reply' && shownReply) markSeen(shownReply);
   overlayState = null;
+  shownReply = null;
   $('overlay').hidden = true;
   clearTimeout(openTimer);
-  stopPolling();
   localStorage.removeItem(PENDING_KEY);
 }
 
@@ -127,10 +132,12 @@ function showNotOpened() {
 document.addEventListener('visibilitychange', () => {
   if (document.visibilityState === 'hidden') {
     leftPage = true;
-  } else if (overlayState === 'opening') {
-    // Zurück aus Uber: wieder die Startseite zeigen.
-    closeOverlay();
+    return;
   }
+  // Zurück aus Uber: wieder die Startseite zeigen.
+  if (overlayState === 'opening') closeOverlay();
+  // App wieder im Vordergrund: sofort nach neuen Nachrichten schauen.
+  checkReplies();
 });
 
 // ---------- Hilferuf ----------
@@ -185,36 +192,69 @@ function showPending(pending) {
     sub: `Ziel: ${pending.label}. Die Antwort erscheint hier.`,
     call: true,
   });
-  startPolling(pending);
+  checkReplies();
 }
 
 function formatTime(ms) {
   return new Date(ms).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' }) + ' Uhr';
 }
 
-let pollTimer;
-function startPolling(pending) {
-  stopPolling();
-  const tick = async () => {
-    if (overlayState !== 'pending') return;
-    if (document.visibilityState === 'visible') {
-      try {
-        const replies = await poll(topics(config.help.channel).reply, sinceDuration(pending.sentAt));
-        const last = replies[replies.length - 1];
-        if (last && overlayState === 'pending') {
-          $('overlay-title').textContent = last.message;
-          $('overlay-sub').textContent = `Nachricht von ${contactName}, ${formatTime(last.time * 1000)}`;
-        }
-      } catch {
-        // Kein Netz: beim nächsten Durchlauf erneut versuchen.
-      }
-    }
-    pollTimer = setTimeout(tick, POLL_MS);
-  };
-  tick();
+// ---------- Nachrichten der Familie ----------
+// Jede neue Nachricht im Antwort-Thema wird groß angezeigt, auch ohne vorherigen
+// Hilferuf (z. B. „Ich hole dich um 15 Uhr ab“). Nach „OK“ gilt sie als gesehen.
+
+let shownReply = null;
+
+function loadSeen() {
+  try {
+    return JSON.parse(localStorage.getItem(SEEN_KEY));
+  } catch {
+    return null;
+  }
 }
-function stopPolling() {
-  clearTimeout(pollTimer);
+
+function markSeen(msg) {
+  localStorage.setItem(SEEN_KEY, JSON.stringify({ id: msg.id, time: msg.time }));
+}
+
+function showReply(msg) {
+  shownReply = msg;
+  localStorage.removeItem(PENDING_KEY);
+  setOverlay('reply', {
+    title: msg.message,
+    sub: `Nachricht von ${contactName}, ${formatTime(msg.time * 1000)}`,
+    call: true,
+  });
+}
+
+let checking = false;
+async function checkReplies() {
+  if (!helpReady || checking || document.visibilityState !== 'visible') return;
+  // Nicht dazwischenfunken, während Uber öffnet oder ein Hilferuf gesendet wird.
+  if (overlayState !== null && overlayState !== 'pending' && overlayState !== 'reply') return;
+  checking = true;
+  try {
+    const seen = loadSeen();
+    const sinceS = newestReplyWindowStart(seen, Date.now());
+    const fresh = (await poll(topics(config.help.channel).reply, String(sinceS)))
+      .filter((m) => isNewerThanSeen(m, seen));
+    const last = fresh[fresh.length - 1];
+    const canShow = overlayState === null || overlayState === 'pending' || overlayState === 'reply';
+    if (last && canShow && last.id !== shownReply?.id) showReply(last);
+  } catch {
+    // Kein Netz: beim nächsten Durchlauf erneut versuchen.
+  } finally {
+    checking = false;
+  }
+}
+
+function startWatchingReplies() {
+  if (!helpReady) return;
+  const loop = async () => {
+    await checkReplies();
+    setTimeout(loop, POLL_MS);
+  };
+  loop();
 }
 
 function restorePending() {
@@ -256,3 +296,4 @@ if ('serviceWorker' in navigator) {
 
 render();
 restorePending();
+startWatchingReplies();

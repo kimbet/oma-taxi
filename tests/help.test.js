@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   topics, isValidChannel, randomChannel, replyPageUrl, buildHelpRequest, buildReply,
-  parseRequestFromClick, parseNdjson, publish, poll, sinceDuration, NTFY_SERVER,
+  parseRequestFromClick, parseNdjson, publish, poll, newestReplyWindowStart, isNewerThanSeen, NTFY_SERVER,
 } from '../js/help.js';
 
 const channel = 'oma-abcdefghijkmnpqrstu';
@@ -92,7 +92,19 @@ test('poll liest nur echte Nachrichten', async () => {
   assert.deepEqual(msgs, [{ event: 'message', message: 'hi', time: 1 }]);
 });
 
-test('sinceDuration rechnet Sekunden plus Puffer', () => {
-  assert.equal(sinceDuration(1000, 31000), '90s');
-  assert.equal(sinceDuration(5000, 1000, 0), '1s');
+test('Antwort-Zeitfenster: ab zuletzt gesehen, höchstens 30 Minuten zurück', () => {
+  const now = 1_800_000_000_000; // ms
+  const nowS = now / 1000;
+  assert.equal(newestReplyWindowStart(null, now), nowS - 1800);
+  assert.equal(newestReplyWindowStart({ id: 'a', time: nowS - 60 }, now), nowS - 60);
+  assert.equal(newestReplyWindowStart({ id: 'a', time: nowS - 99999 }, now), nowS - 1800);
+});
+
+test('bereits gesehene Antworten werden nicht erneut angezeigt', () => {
+  const seen = { id: 'abc', time: 100 };
+  assert.equal(isNewerThanSeen({ id: 'abc', time: 100 }, seen), false);
+  assert.equal(isNewerThanSeen({ id: 'old', time: 99 }, seen), false);
+  assert.equal(isNewerThanSeen({ id: 'xyz', time: 100 }, seen), true);
+  assert.equal(isNewerThanSeen({ id: 'new', time: 101 }, seen), true);
+  assert.equal(isNewerThanSeen({ id: 'any', time: 1 }, null), true);
 });

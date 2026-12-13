@@ -4,7 +4,9 @@ import {
   ICONS, MAX_DESTINATIONS, loadStoredConfig, saveConfig, normalizeConfig, parseCoords, isUsable,
 } from './config.js';
 import { LINK_FORMATS, buildUberLink, resolveFormat } from './uber-link.js';
-import { isValidChannel, randomChannel, replyPageUrl, topics, publish } from './help.js';
+import {
+  isValidChannel, randomChannel, replyPageUrl, topics, publish, buildHelpRequest,
+} from './help.js';
 
 const form = document.getElementById('form');
 const status = document.getElementById('status');
@@ -121,17 +123,21 @@ document.querySelectorAll('[data-copy]').forEach((btn) => {
   });
 });
 
+// Schickt einen Probe-Hilferuf wie ein echter (mit erstem Ziel, ohne Standort),
+// damit der ganze Ablauf inkl. Antwort getestet werden kann.
 document.getElementById('help-test').addEventListener('click', async () => {
   const channel = form.channel.value.trim();
+  const first = slots.map(readSlot).find(isUsable) ||
+    { label: 'Testziel', address: '', lat: 52.5219, lng: 13.4132 };
+  const request = buildHelpRequest({
+    person: form.person.value.trim(), dest: first, position: null, channel, baseUrl: location.href,
+  });
+  request.title = `TEST: ${request.title}`;
+  request.priority = 3;
   try {
-    await publish({
-      topic: topics(channel).help,
-      title: 'Test von der Oma-App',
-      message: 'Wenn du das liest, funktioniert der Hilferuf. ✓',
-      tags: ['white_check_mark'],
-      click: replyPageUrl(location.href, channel),
-    });
-    setStatus('Test-Nachricht gesendet. Kam sie in der ntfy-App an?');
+    await publish(request);
+    setStatus('Probe-Hilferuf gesendet. Tippe auf deinem Handy auf die Push-Nachricht und antworte. ' +
+      'Die Antwort erscheint dann auf DIESEM Handy, auf der Startseite (nicht als Push).');
   } catch (err) {
     setStatus(`Senden fehlgeschlagen: ${err.message}`, true);
   }

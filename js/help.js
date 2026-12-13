@@ -106,7 +106,19 @@ export async function poll(topic, since, fetchFn = fetch) {
   return parseNdjson(await res.text()).filter((m) => m.event === 'message');
 }
 
-// Zeitraum seit einem Zeitpunkt als ntfy-Dauer, mit Puffer für Uhrabweichungen.
-export function sinceDuration(sinceMs, nowMs = Date.now(), bufferS = 60) {
-  return `${Math.max(1, Math.ceil((nowMs - sinceMs) / 1000) + bufferS)}s`;
+// Ab wann (Unix-Sekunden) Omas App nach Antworten fragt: ab der zuletzt
+// gesehenen Nachricht, aber höchstens die letzten 30 Minuten. Ältere
+// Nachrichten sind nicht mehr aktuell und sollen nicht plötzlich aufpoppen.
+export const REPLY_WINDOW_S = 30 * 60;
+
+export function newestReplyWindowStart(seen, nowMs, windowS = REPLY_WINDOW_S) {
+  const windowStart = Math.floor(nowMs / 1000) - windowS;
+  return Math.max(seen?.time ?? 0, windowStart);
+}
+
+// ntfy liefert bei since=<Zeitstempel> auch Nachrichten derselben Sekunde,
+// darum zusätzlich über die ID filtern.
+export function isNewerThanSeen(msg, seen) {
+  if (!seen) return true;
+  return msg.time > seen.time || (msg.time === seen.time && msg.id !== seen.id);
 }

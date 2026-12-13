@@ -5,6 +5,7 @@
   "description": "Vereinfachte Oberfläche, die Uber mit fertigem Ziel öffnet",
   "scripts": {
     "test": "node --test",
-    "start": "python -m http.server 8080"
+    "start": "python -m http.server 8080",
+    "e2e": "node scripts/e2e-live.mjs"
   }
 }

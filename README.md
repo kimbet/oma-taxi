@@ -20,15 +20,17 @@ bestellt dann und antwortet, und die Antwort erscheint groß auf Omas Bildschirm
 1. **Modell und iOS prüfen:** Einstellungen → Allgemein → Info. Uber braucht
    **iOS 16.2 oder neuer**: iPhone 8 und SE (2./3. Gen.) können das, 6s und 7 nicht.
    Bei einem 6s oder 7 in der Einrichtung „Die Familie bekommt Bescheid“ wählen.
-2. In **Safari** `https://kimbet.github.io/oma-taxi/einrichten.html` öffnen (oder `qr-einrichten.png` mit der Kamera scannen).
+2. **Zuerst aufs Home-Bildschirm legen, dann einrichten.** Grund: Auf dem iPhone hat
+   das Home-Bildschirm-Symbol einen eigenen Speicher, getrennt von Safari.
+   - Mit der Kamera `qr-code.png` scannen oder in **Safari** `https://kimbet.github.io/oma-taxi/` öffnen.
+   - Teilen-Symbol → **„Zum Home-Bildschirm“** → „Hinzufügen“ (Name: „Taxi“).
+   - Safari schließen und das neue **Taxi-Symbol** öffnen → „Jetzt einrichten“.
 3. Ziele eintragen (Adresse → „Koordinaten suchen“ → auf der Karte prüfen), Name
    und Telefonnummer für den Anruf-Knopf eintragen.
 4. Hilferuf: „Neuen Kanal-Code erzeugen“ → Speichern. Auf **deinem** Handy die App
    **ntfy** installieren und das angezeigte Thema abonnieren. „Test-Nachricht“ senden.
-5. Zur Startseite wechseln, dann Teilen-Symbol → **„Zum Home-Bildschirm“**. Wichtig:
-   Die Einstellungen gelten nur für das Home-Bildschirm-Symbol, deshalb die Einrichtung
-   danach **noch einmal im Home-Bildschirm-Symbol** prüfen (Zahnrad oben rechts 2 s
-   gedrückt halten). Notfalls mit „Sicherung“ exportieren und dort importieren.
+5. „Zur Startseite“, fertig. Später wieder in die Einrichtung: Zahnrad oben rechts
+   2 Sekunden gedrückt halten. Vor größeren Änderungen „Sicherung“ exportieren.
 6. Probefahrt-Test (siehe Checkliste).
 
 ## Test-Checkliste (mit Oma, vor dem Ernstfall)

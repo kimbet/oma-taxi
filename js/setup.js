@@ -1,12 +1,13 @@
 // Einrichtungsseite für die Familie.
 
 import {
-  ICONS, MAX_DESTINATIONS, loadStoredConfig, saveConfig, normalizeConfig, parseCoords, isUsable,
+  MAX_DESTINATIONS, loadStoredConfig, saveConfig, normalizeConfig, parseCoords, isUsable,
 } from './config.js';
 import { LINK_FORMATS, buildUberLink, resolveFormat } from './uber-link.js';
 import {
   isValidChannel, randomChannel, replyPageUrl, topics, publish, buildHelpRequest,
 } from './help.js';
+import { DEST_ICONS, icon as iconSvg } from './icons.js';
 
 const form = document.getElementById('form');
 const status = document.getElementById('status');
@@ -23,18 +24,27 @@ function buildSlots() {
     const node = template.content.firstElementChild.cloneNode(true);
     node.querySelector('legend').textContent = `Ziel ${i + 1}`;
     const select = node.querySelector('[data-field="icon"]');
-    for (const icon of ICONS) select.add(new Option(icon, icon));
-    select.selectedIndex = i % ICONS.length;
+    select.add(new Option('Kein Symbol', ''));
+    for (const [key, name] of Object.entries(DEST_ICONS)) select.add(new Option(name, key));
+    select.selectedIndex = 1 + (i % Object.keys(DEST_ICONS).length);
     const slot = {
       field: (name) => node.querySelector(`[data-field="${name}"]`),
       out: (name) => node.querySelector(`[data-out="${name}"]`),
     };
     slot.field('coords').addEventListener('input', () => updatePreview(slot));
     slot.field('label').addEventListener('input', () => updatePreview(slot));
+    select.addEventListener('change', () => updateIconPreview(slot));
     node.querySelector('[data-action="search"]').addEventListener('click', () => search(slot));
     document.getElementById('slots').append(node);
     slots.push(slot);
+    updateIconPreview(slot);
   }
+}
+
+function updateIconPreview(slot) {
+  const box = slot.out('icon');
+  box.replaceChildren();
+  if (slot.field('icon').value) box.append(iconSvg(slot.field('icon').value));
 }
 
 function readSlot(slot) {
@@ -116,7 +126,7 @@ document.querySelectorAll('[data-copy]').forEach((btn) => {
     const text = document.getElementById(btn.dataset.copy).textContent;
     try {
       await navigator.clipboard.writeText(text);
-      btn.textContent = 'Kopiert ✓';
+      btn.textContent = 'Kopiert';
     } catch {
       btn.textContent = 'Bitte von Hand abschreiben';
     }
@@ -155,7 +165,8 @@ function fillForm(cfg) {
   slots.forEach((slot, i) => {
     const d = cfg.destinations[i];
     slot.field('label').value = d?.label ?? '';
-    if (d?.icon) slot.field('icon').value = d.icon;
+    if (d) slot.field('icon').value = d.icon;
+    updateIconPreview(slot);
     slot.field('address').value = d?.address ?? '';
     slot.field('coords').value = d && Number.isFinite(d.lat) ? `${d.lat}, ${d.lng}` : '';
     slot.out('found').textContent = '';
@@ -201,7 +212,7 @@ form.addEventListener('submit', (e) => {
     return;
   }
   saveConfig(config);
-  setStatus(`Gespeichert ✓ (${config.destinations.length} Ziel${config.destinations.length === 1 ? '' : 'e'})`);
+  setStatus(`Gespeichert (${config.destinations.length} Ziel${config.destinations.length === 1 ? '' : 'e'})`);
 });
 
 for (const [value, text] of Object.entries(LINK_FORMATS)) {

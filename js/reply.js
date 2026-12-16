@@ -54,12 +54,12 @@ function renderRequests(messages) {
     const req = msg.click ? parseRequestFromClick(msg.click) : null;
     const links = out('links');
     if (req?.pickup && isValidCoordinate(req.pickup.lat, req.pickup.lng)) {
-      links.append(link('📍 Omas Standort', `https://www.google.com/maps?q=${req.pickup.lat},${req.pickup.lng}`), ' · ');
+      links.append(link('Omas Standort', `https://www.google.com/maps?q=${req.pickup.lat},${req.pickup.lng}`), ' · ');
     }
     if (req && isValidCoordinate(req.dest.lat, req.dest.lng)) {
       const pickup = req.pickup && isValidCoordinate(req.pickup.lat, req.pickup.lng) ? req.pickup : null;
       const url = buildUberLink(req.dest, resolveFormat('auto', navigator), pickup);
-      links.append(link('🚕 In Uber vorbereiten', url));
+      links.append(link('In Uber vorbereiten', url));
       const note = document.createElement('p');
       note.className = 'help';
       note.textContent = pickup
@@ -97,7 +97,7 @@ async function sendReply(text) {
   $('status').textContent = 'Sende …';
   try {
     await publish(buildReply(channel, text));
-    $('status').textContent = 'Gesendet ✓';
+    $('status').textContent = 'Gesendet';
     $('reply-text').value = '';
     // ntfy.sh speichert Nachrichten mit kurzer Verzögerung, erst dann neu laden.
     setTimeout(refresh, 1500);

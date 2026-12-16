@@ -15,6 +15,9 @@ begründen und Lernpunkte nennen.
   keine Pop-ups, keine Rückfragen, keine Scroll-Pflicht. Einrichtung ist versteckt
   (Zahnrad 2 s gedrückt halten oder `einrichten.html` direkt).
 - Kein Build-Schritt, kein Framework: reines HTML/CSS/JS (ES-Module).
+- **Design minimalistisch, keine Emojis** (auch nicht in Nachrichten-Texten). Symbole nur als
+  Linien-SVG aus `js/icons.js`. Farben: helle Fläche `#f6f5f1`, Ziel-Knöpfe fast schwarz,
+  einzige Akzentfarbe ist Grün für „Anrufen“. Keine Schatten, keine Verläufe.
 
 ## Zielgerät
 Omas iPhone hat einen Home-Button mit Touch ID (6s/7/8/SE2/SE3, Modell unbekannt).
@@ -35,6 +38,7 @@ Safari** unterstützen: kein `Object.hasOwn`, kein `Array.prototype.at`, kein
   keine Push-Nachricht bei der Familie, nur das Thema `-hilfe` ist abonniert.
 - `js/uber-link.js`: Deeplink-Bau, reine Funktionen. Formate `ul`, `scheme`, `looking`, `auto`
 - `js/config.js`: Laden, Speichern und Validieren der Einstellungen
+- `js/icons.js`: Linien-Symbole als SVG. Alte Emoji-Einstellungen werden beim Laden umgestellt
 - `sw.js`: Offline-Cache (network-first). Bei neuen Dateien `SHELL` und `CACHE` anpassen
 - `tests/`: `npm test` (node:test, kein npm install nötig)
 

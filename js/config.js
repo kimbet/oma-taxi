@@ -3,11 +3,11 @@
 // öffentlich gehostet werden (z. B. GitHub Pages).
 
 import { LINK_FORMATS, isValidCoordinate } from './uber-link.js';
+import { normalizeIcon } from './icons.js';
 
 const STORAGE_KEY = 'oma-taxi-config-v1';
 export const MAX_DESTINATIONS = 4;
 export const MAX_LABEL_LENGTH = 24;
-export const ICONS = ['🏠', '🩺', '🛒', '👪', '💊', '🏥', '⛪', '💇', '☕', '🌳', '🚉', '⭐'];
 
 // mode: 'uber' = Ziel-Knopf öffnet Uber; 'familie' = Ziel-Knopf schickt einen
 // Hilferuf, und die Familie bestellt (z. B. wenn Uber auf dem Handy nicht läuft).
@@ -27,10 +27,10 @@ export const DEMO_CONFIG = {
   contact: { name: 'Anna', phone: '' },
   linkFormat: 'auto',
   destinations: [
-    { label: 'Nach Hause', icon: '🏠', address: 'Alexanderplatz, 10178 Berlin', lat: 52.5219, lng: 13.4132 },
-    { label: 'Zum Arzt', icon: '🩺', address: 'Charitéplatz 1, 10117 Berlin', lat: 52.5254, lng: 13.3796 },
-    { label: 'Einkaufen', icon: '🛒', address: 'Tauentzienstraße 21, 10789 Berlin', lat: 52.5016, lng: 13.3411 },
-    { label: 'Zu Anna', icon: '👪', address: 'Pariser Platz, 10117 Berlin', lat: 52.5163, lng: 13.3777 },
+    { label: 'Nach Hause', icon: 'home', address: 'Alexanderplatz, 10178 Berlin', lat: 52.5219, lng: 13.4132 },
+    { label: 'Zum Arzt', icon: 'doctor', address: 'Charitéplatz 1, 10117 Berlin', lat: 52.5254, lng: 13.3796 },
+    { label: 'Einkaufen', icon: 'shop', address: 'Tauentzienstraße 21, 10789 Berlin', lat: 52.5016, lng: 13.3411 },
+    { label: 'Zu Anna', icon: 'family', address: 'Pariser Platz, 10117 Berlin', lat: 52.5163, lng: 13.3777 },
   ],
 };
 
@@ -48,7 +48,7 @@ export function normalizeConfig(raw) {
   if (Array.isArray(raw.destinations)) {
     cfg.destinations = raw.destinations.slice(0, MAX_DESTINATIONS).map((d) => ({
       label: str(d?.label).slice(0, MAX_LABEL_LENGTH),
-      icon: str(d?.icon),
+      icon: normalizeIcon(str(d?.icon)),
       address: str(d?.address),
       lat: Number(d?.lat),
       lng: Number(d?.lng),

@@ -7,6 +7,7 @@ import { buildUberLink, resolveFormat } from './uber-link.js';
 import {
   buildHelpRequest, isValidChannel, publish, poll, topics, newestReplyWindowStart, isNewerThanSeen,
 } from './help.js';
+import { icon } from './icons.js';
 
 const LONG_PRESS_MS = 2000;
 const UBER_OPEN_TIMEOUT_MS = 4000;
@@ -40,13 +41,11 @@ function render() {
   for (const dest of destinations) {
     const a = document.createElement('a');
     a.className = 'btn btn-dest';
-    const icon = document.createElement('span');
-    icon.className = 'icon';
-    icon.setAttribute('aria-hidden', 'true');
-    icon.textContent = dest.icon;
     const label = document.createElement('span');
+    label.className = 'label';
     label.textContent = dest.label;
-    a.append(icon, label);
+    if (dest.icon) a.append(icon(dest.icon));
+    a.append(label, icon('chevron', 'chevron'));
 
     if (mode === 'uber') {
       a.href = buildUberLink(dest, format);
@@ -70,7 +69,9 @@ function render() {
 }
 
 function setupCallLink(el) {
-  el.textContent = `📞 ${config.contact.name || 'Hilfe'} anrufen`;
+  const text = document.createElement('span');
+  text.textContent = `${config.contact.name || 'Hilfe'} anrufen`;
+  el.replaceChildren(icon('phone'), text);
   if (config.contact.phone) {
     el.href = 'tel:' + config.contact.phone.replace(/[^\d+]/g, '');
   } else {
@@ -84,8 +85,18 @@ function setupCallLink(el) {
 let overlayState = null; // null | opening | notopened | sending | pending | reply | error
 let currentDest = null;
 
+// Symbol über dem Text: Ladekreis beim Warten, sonst ein Linien-Symbol.
+const OVERLAY_ICONS = {
+  opening: 'spinner', sending: 'spinner', notopened: 'alert', error: 'alert', pending: 'check', reply: 'message',
+};
+
 function setOverlay(state, { title, sub = '', help = false, call = false }) {
   overlayState = state;
+  const kind = OVERLAY_ICONS[state];
+  const box = $('overlay-icon');
+  box.className = 'overlay-icon' + (kind === 'spinner' ? ' spinner' : '');
+  box.replaceChildren();
+  if (kind && kind !== 'spinner') box.append(icon(kind));
   $('overlay-title').textContent = title;
   $('overlay-sub').textContent = sub;
   $('overlay-help').hidden = !help;
@@ -188,7 +199,7 @@ async function requestHelp(dest) {
 
 function showPending(pending) {
   setOverlay('pending', {
-    title: `✓ ${contactName} weiß Bescheid.`,
+    title: `${contactName} weiß Bescheid.`,
     sub: `Ziel: ${pending.label}. Die Antwort erscheint hier.`,
     call: true,
   });
@@ -270,7 +281,7 @@ function restorePending() {
 
 // ---------- Bedienelemente ----------
 
-$('overlay-help').textContent = `🙋 ${contactName} soll bestellen`;
+$('overlay-help').textContent = `${contactName} soll bestellen`;
 $('overlay-help').addEventListener('click', () => currentDest && requestHelp(currentDest));
 $('overlay-close').addEventListener('click', closeOverlay);
 setupCallLink($('overlay-call'));

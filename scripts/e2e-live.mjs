@@ -88,7 +88,7 @@ async function main() {
       linkFormat: 'auto',
       mode: 'familie',
       help: { person: 'Test-Oma', channel, sendLocation: false },
-      destinations: [{ label: 'Testziel', icon: '🏠', address: 'Teststraße 1', lat: 52.52, lng: 13.41 }],
+      destinations: [{ label: 'Testziel', icon: 'home', address: 'Teststraße 1', lat: 52.52, lng: 13.41 }],
     };
     log(`Basis: ${BASE}\nKanal: ${channel}`);
 

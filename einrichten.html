@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#0b3d91">
+  <meta name="theme-color" content="#f6f5f1">
   <title>Einrichten – Fahrt bestellen</title>
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
@@ -77,7 +77,7 @@
     <fieldset class="slot">
       <legend></legend>
       <label>Beschriftung <input data-field="label" placeholder="z. B. Nach Hause" maxlength="24" autocomplete="off"></label>
-      <label>Symbol <select data-field="icon"></select></label>
+      <label>Symbol <span class="icon-pick"><select data-field="icon"></select><span class="icon-preview" data-out="icon"></span></span></label>
       <label>Adresse <input data-field="address" placeholder="Straße Nr., PLZ Ort" autocomplete="off"></label>
       <button type="button" data-action="search" class="btn btn-secondary">Koordinaten suchen (OpenStreetMap)</button>
       <label>Koordinaten <input data-field="coords" placeholder="52.5219, 13.4132" inputmode="decimal" autocomplete="off"></label>

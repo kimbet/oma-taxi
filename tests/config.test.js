@@ -52,3 +52,14 @@ test('Hilferuf-Einstellungen: sichere Standardwerte', () => {
 test('Demo-Ziele sind alle gültig', () => {
   assert.ok(DEMO_CONFIG.destinations.every(isUsable));
 });
+
+test('alte Emoji-Symbole werden auf Linien-Symbole umgestellt', () => {
+  const cfg = normalizeConfig({
+    destinations: [
+      { label: 'A', icon: '🏠', lat: 1, lng: 1 },
+      { label: 'B', icon: 'doctor', lat: 1, lng: 1 },
+      { label: 'C', icon: '🦄', lat: 1, lng: 1 },
+    ],
+  });
+  assert.deepEqual(cfg.destinations.map((d) => d.icon), ['home', 'doctor', '']);
+});

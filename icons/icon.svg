@@ -1,15 +1,9 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="100%" height="100%">
-  <rect width="512" height="512" fill="#0b3d91"/>
-  <g transform="translate(256 256) scale(0.85) translate(-256 -288)">
-    <rect x="226" y="168" width="60" height="28" rx="6" fill="#ffffff"/>
-    <path d="M150 272 L182 204 Q188 194 200 194 H312 Q324 194 330 204 L362 272 Z" fill="#ffbf00"/>
-    <path d="M178 266 L202 214 H250 V266 Z M262 266 V214 H310 L334 266 Z" fill="#0b3d91"/>
-    <rect x="96" y="262" width="320" height="104" rx="30" fill="#ffbf00"/>
-    <rect x="110" y="290" width="40" height="22" rx="8" fill="#ffffff"/>
-    <rect x="362" y="290" width="40" height="22" rx="8" fill="#ffffff"/>
-    <circle cx="170" cy="370" r="38" fill="#1a1a1a"/>
-    <circle cx="170" cy="370" r="15" fill="#d9d9d9"/>
-    <circle cx="342" cy="370" r="38" fill="#1a1a1a"/>
-    <circle cx="342" cy="370" r="15" fill="#d9d9d9"/>
+  <rect width="512" height="512" fill="#161616"/>
+  <g transform="translate(256 262) scale(12.5) translate(-12 -12)" fill="none" stroke="#ffffff" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M5 11l1.6-4.3A2.5 2.5 0 0 1 8.9 5h6.2a2.5 2.5 0 0 1 2.3 1.7L19 11"/>
+    <rect x="3" y="11" width="18" height="6" rx="2"/>
+    <path d="M6 17v2M18 17v2"/>
+    <path d="M7 14h.01M17 14h.01"/>
   </g>
 </svg>

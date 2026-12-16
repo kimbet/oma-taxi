@@ -160,6 +160,7 @@ function fillForm(cfg) {
   form.person.value = cfg.help.person;
   form.mode.value = cfg.mode;
   form.sendLocation.checked = cfg.help.sendLocation;
+  form.reportRides.checked = cfg.help.reportRides;
   form.channel.value = cfg.help.channel;
   updateHelpInfo();
   slots.forEach((slot, i) => {
@@ -198,7 +199,9 @@ function collect() {
       contact: { name: form.contactName.value, phone: form.contactPhone.value },
       linkFormat: form.linkFormat.value,
       mode: form.mode.value,
-      help: { person: form.person.value, channel, sendLocation: form.sendLocation.checked },
+      help: {
+        person: form.person.value, channel, sendLocation: form.sendLocation.checked, reportRides: form.reportRides.checked,
+      },
       destinations,
     },
   };

@@ -42,10 +42,12 @@ test('normalizeConfig begrenzt Anzahl der Ziele und Länge der Beschriftung', ()
 test('Hilferuf-Einstellungen: sichere Standardwerte', () => {
   const cfg = normalizeConfig({});
   assert.equal(cfg.mode, 'uber');
-  assert.deepEqual(cfg.help, { person: '', channel: '', sendLocation: true });
-  const set = normalizeConfig({ mode: 'familie', help: { person: ' Erna ', channel: 'oma-x', sendLocation: false } });
+  assert.deepEqual(cfg.help, { person: '', channel: '', sendLocation: true, reportRides: true });
+  const set = normalizeConfig({
+    mode: 'familie', help: { person: ' Erna ', channel: 'oma-x', sendLocation: false, reportRides: false },
+  });
   assert.equal(set.mode, 'familie');
-  assert.deepEqual(set.help, { person: 'Erna', channel: 'oma-x', sendLocation: false });
+  assert.deepEqual(set.help, { person: 'Erna', channel: 'oma-x', sendLocation: false, reportRides: false });
   assert.equal(normalizeConfig({ mode: 'quatsch' }).mode, 'uber');
 });
 

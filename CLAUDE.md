@@ -36,6 +36,13 @@ Safari** unterstützen: kein `Object.hasOwn`, kein `Array.prototype.at`, kein
   Omas App zeigt **jede** neue Antwort der letzten 30 min (auch ohne eigenen Hilferuf), sobald
   sie sichtbar ist. Nach „OK“ gilt sie als gesehen (`oma-taxi-reply-seen`). Antworten erzeugen
   keine Push-Nachricht bei der Familie, nur das Thema `-hilfe` ist abonniert.
+  **Rate-Limit ntfy.sh:** ca. 1 Anfrage/5 s je IP (Burst 60). Omas App pollt alle 15 s,
+  Antwort-Seite alle 30 s; nicht schneller machen. Mehrere E2E-Läufe hintereinander
+  können 429 auslösen, dann einige Minuten warten.
+- **Fahrten melden** (`help.reportRides`, Standard an): Ziel-Knopf → „bestellt eine Fahrt“
+  (Standort, Fahrtzeit über OSRM, vorab beim Öffnen geholt, weil das iPhone danach sofort zu
+  Uber wechselt; Senden mit `keepalive`). Uber nicht aufgegangen → Warnung. Ankunft: App am
+  Ziel geöffnet (300 m) oder Knopf „Ich bin angekommen“. Aktive Fahrt in `oma-taxi-ride`.
 - `js/uber-link.js`: Deeplink-Bau, reine Funktionen. Formate `ul`, `scheme`, `looking`, `auto`
 - `js/config.js`: Laden, Speichern und Validieren der Einstellungen
 - `js/icons.js`: Linien-Symbole als SVG. Alte Emoji-Einstellungen werden beim Laden umgestellt
@@ -56,4 +63,5 @@ GitHub Pages aus `main` (Repo `kimbet/oma-taxi`, öffentlich): https://kimbet.gi
 - [x] Stufe 2a: Ziel-Knöpfe per Deeplink, Anruf-Knopf, Einrichtung, PWA
 - [x] Stufe 2b: Hilferuf über ntfy.sh und Antwort-Seite (End-to-End gegen ntfy.sh getestet)
 - [x] Hosting per GitHub Pages
+- [x] Fahrten melden (Start, Ankunft, Uber nicht aufgegangen), E2E mit simuliertem Standort
 - [ ] Auf Omas echtem iPhone testen (Checkliste in README.md), Link-Format und Modus festlegen

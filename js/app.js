@@ -6,27 +6,38 @@ import { loadConfig, isUsable } from './config.js';
 import { buildUberLink, resolveFormat } from './uber-link.js';
 import {
   buildHelpRequest, isValidChannel, publish, poll, topics, newestReplyWindowStart, isNewerThanSeen,
+  buildRideStart, buildRideNotOpened, buildRideArrived, isAtDestination, routeDurationS, roughDurationS,
+  distanceMeters,
 } from './help.js';
 import { icon } from './icons.js';
 
 const LONG_PRESS_MS = 2000;
 const UBER_OPEN_TIMEOUT_MS = 4000;
-const POLL_MS = 5000;
+// ntfy.sh erlaubt im Schnitt etwa 1 Anfrage pro 5 s je Gerät. Mit 15 s bleibt
+// genug Luft, damit ein Hilferuf nie am Limit scheitert.
+const POLL_MS = 15000;
 const LOCATION_TIMEOUT_MS = 15000;
 const PENDING_KEY = 'oma-taxi-pending';
 const SEEN_KEY = 'oma-taxi-reply-seen';
 const PENDING_MAX_AGE_MS = 3 * 60 * 60 * 1000;
+const RIDE_KEY = 'oma-taxi-ride';
+const RIDE_MAX_AGE_MS = 4 * 60 * 60 * 1000;
+const RIDE_MIN_AGE_UNKNOWN_START_MS = 3 * 60 * 1000;
+const POSITION_MAX_AGE_MS = 10 * 60 * 1000;
 
 const config = loadConfig();
 const $ = (id) => document.getElementById(id);
 const contactName = config.contact.name || 'Die Familie';
 const helpReady = !config.demo && isValidChannel(config.help.channel);
 const mode = helpReady && config.mode === 'familie' ? 'familie' : 'uber';
+// Fahrten an die Familie melden (Start, Ankunft). Braucht einen Kanal.
+const tracking = helpReady && config.help.reportRides;
+const usableDestinations = config.destinations.filter(isUsable);
 
 // ---------- Startseite ----------
 
 function render() {
-  const destinations = config.destinations.filter(isUsable);
+  const destinations = usableDestinations;
   if (destinations.length === 0) {
     $('hint').hidden = true;
     $('destinations').hidden = true;
@@ -51,7 +62,10 @@ function render() {
       a.href = buildUberLink(dest, format);
       // Kein preventDefault: Ein echter Link-Klick ist der zuverlässigste Weg,
       // damit das Handy die Uber-App öffnet.
-      a.addEventListener('click', () => showOpening(dest));
+      a.addEventListener('click', () => {
+        showOpening(dest);
+        if (tracking) reportRideStart(dest);
+      });
     } else {
       a.href = '#';
       a.addEventListener('click', (e) => {
@@ -88,6 +102,7 @@ let currentDest = null;
 // Symbol über dem Text: Ladekreis beim Warten, sonst ein Linien-Symbol.
 const OVERLAY_ICONS = {
   opening: 'spinner', sending: 'spinner', notopened: 'alert', error: 'alert', pending: 'check', reply: 'message',
+  arrived: 'check',
 };
 
 function setOverlay(state, { title, sub = '', help = false, call = false }) {
@@ -102,7 +117,7 @@ function setOverlay(state, { title, sub = '', help = false, call = false }) {
   $('overlay-help').hidden = !help;
   $('overlay-call').hidden = !(call && config.contact.phone);
   $('overlay-close').hidden = state === 'sending';
-  $('overlay-close').textContent = state === 'reply' ? 'OK' : 'Zurück';
+  $('overlay-close').textContent = state === 'reply' || state === 'arrived' ? 'OK' : 'Zurück';
   $('overlay').hidden = false;
 }
 
@@ -132,6 +147,12 @@ function showOpening(dest) {
 }
 
 function showNotOpened() {
+  if (tracking && loadRide()) {
+    sendQuietly(buildRideNotOpened({
+      person: config.help.person, dest: currentDest, channel: config.help.channel, baseUrl: location.href,
+    }));
+    clearRide();
+  }
   setOverlay('notopened', {
     title: 'Uber ist nicht aufgegangen.',
     sub: helpReady ? `${contactName} kann das Auto für dich bestellen.` : '',
@@ -149,6 +170,7 @@ document.addEventListener('visibilitychange', () => {
   if (overlayState === 'opening') closeOverlay();
   // App wieder im Vordergrund: sofort nach neuen Nachrichten schauen.
   checkReplies();
+  updateLocation();
 });
 
 // ---------- Hilferuf ----------
@@ -167,7 +189,7 @@ function getPosition() {
         clearTimeout(timer);
         resolve(null);
       },
-      { enableHighAccuracy: true, timeout: 10000, maximumAge: 60000 },
+      { enableHighAccuracy: true, timeout: 10000, maximumAge: 10000 },
     );
   });
 }
@@ -176,17 +198,20 @@ async function requestHelp(dest) {
   if (overlayState === 'sending') return;
   clearTimeout(openTimer);
   setOverlay('sending', { title: `${contactName} bekommt Bescheid …` });
-  const position = await getPosition();
+  const position = await refreshPosition();
+  const durationS = durationFor(dest);
   try {
     await publish(buildHelpRequest({
       person: config.help.person,
       dest,
       position,
+      durationS,
       channel: config.help.channel,
       baseUrl: location.href,
     }));
     const pending = { sentAt: Date.now(), label: dest.label };
     localStorage.setItem(PENDING_KEY, JSON.stringify(pending));
+    if (tracking) saveRide(dest, position, durationS);
     showPending(pending);
   } catch {
     setOverlay('error', {
@@ -279,7 +304,157 @@ function restorePending() {
   }
 }
 
+// ---------- Fahrten melden ----------
+// Omas App kennt nur ihren eigenen Standort und das gedrückte Ziel. Ob die
+// Fahrt in Uber bestätigt wurde, sieht sie nicht. Die Ankunft erkennt sie,
+// wenn die App am Zielort geöffnet wird, oder Oma drückt „Ich bin angekommen“.
+
+let lastPosition = null; // { lat, lng, accuracy, at }
+const durations = new Map(); // Ziel → { s, from }
+
+async function refreshPosition() {
+  const p = await getPosition();
+  if (p) lastPosition = { ...p, at: Date.now() };
+  return p;
+}
+
+function freshPosition() {
+  return lastPosition && Date.now() - lastPosition.at < POSITION_MAX_AGE_MS ? lastPosition : null;
+}
+
+const destKey = (d) => `${d.lat},${d.lng}`;
+
+// Fahrzeiten vorab holen, damit beim Drücken nichts gewartet werden muss:
+// Danach wechselt das iPhone sofort zu Uber.
+async function prefetchDurations() {
+  for (const dest of usableDestinations) {
+    const from = freshPosition();
+    if (!from) return;
+    const cached = durations.get(destKey(dest));
+    if (cached && distanceMeters(cached.from, from) < 500) continue;
+    try {
+      durations.set(destKey(dest), { s: await routeDurationS(from, dest), from });
+    } catch {
+      // Ersatz: grobe Schätzung beim Senden
+    }
+    await new Promise((r) => setTimeout(r, 1100)); // Routendienst: höchstens 1 Anfrage/s
+  }
+}
+
+function durationFor(dest) {
+  const from = freshPosition();
+  if (!from) return null;
+  const cached = durations.get(destKey(dest));
+  if (cached && distanceMeters(cached.from, from) < 500) return cached.s;
+  return roughDurationS(from, dest);
+}
+
+function loadRide() {
+  try {
+    const ride = JSON.parse(localStorage.getItem(RIDE_KEY));
+    if (ride && Date.now() - ride.startedAt < RIDE_MAX_AGE_MS) return ride;
+  } catch {
+    // kaputter Eintrag: verwerfen
+  }
+  localStorage.removeItem(RIDE_KEY);
+  return null;
+}
+
+function saveRide(dest, position, durationS) {
+  const ride = {
+    dest: { label: dest.label, address: dest.address || '', lat: dest.lat, lng: dest.lng },
+    startedAt: Date.now(),
+    durationS,
+    // Startet Oma schon am Ziel (z. B. „Nach Hause“ von zu Hause), darf das
+    // nicht sofort als Ankunft gelten.
+    startKnown: Boolean(position),
+    startedAtDest: isAtDestination(position, dest),
+  };
+  localStorage.setItem(RIDE_KEY, JSON.stringify(ride));
+  renderRide();
+}
+
+function clearRide() {
+  localStorage.removeItem(RIDE_KEY);
+  renderRide();
+}
+
+function renderRide() {
+  const ride = tracking ? loadRide() : null;
+  $('arrived').hidden = !ride;
+  document.body.classList.toggle('riding', Boolean(ride));
+  $('hint').hidden = Boolean(ride) || usableDestinations.length === 0;
+  if (ride) $('ride-dest').textContent = `Fahrt: ${ride.dest.label}`;
+}
+
+function sendQuietly(message) {
+  return publish(message, fetch, { keepalive: true }).catch(() => { /* kein Netz: nicht zu ändern */ });
+}
+
+function arrivedMessage(ride, position, how) {
+  return buildRideArrived({ person: config.help.person, ride, position, how, channel: config.help.channel });
+}
+
+function reportRideStart(dest) {
+  const position = freshPosition();
+  const previous = loadRide();
+  if (previous && mayCountAsArrival(previous, position)) sendQuietly(arrivedMessage(previous, position, 'auto'));
+  const durationS = durationFor(dest);
+  sendQuietly(buildRideStart({
+    person: config.help.person, dest, position, durationS, channel: config.help.channel, baseUrl: location.href,
+  }));
+  saveRide(dest, position, durationS);
+}
+
+function mayCountAsArrival(ride, position) {
+  if (ride.startedAtDest || !isAtDestination(position, ride.dest)) return false;
+  return ride.startKnown || Date.now() - ride.startedAt > RIDE_MIN_AGE_UNKNOWN_START_MS;
+}
+
+let updatingLocation = false;
+async function updateLocation() {
+  if (!tracking || !config.help.sendLocation || updatingLocation || document.visibilityState !== 'visible') return;
+  updatingLocation = true;
+  try {
+    const position = await refreshPosition();
+    const ride = loadRide();
+    if (ride && mayCountAsArrival(ride, position)) {
+      await publish(arrivedMessage(ride, position, 'auto'));
+      clearRide();
+    }
+    await prefetchDurations();
+  } catch {
+    // Beim nächsten Öffnen erneut versuchen
+  } finally {
+    updatingLocation = false;
+  }
+}
+
+async function confirmArrival() {
+  const ride = loadRide();
+  if (!ride || overlayState === 'sending') return;
+  setOverlay('sending', { title: `${contactName} bekommt Bescheid …` });
+  const position = freshPosition() || await refreshPosition();
+  try {
+    await publish(arrivedMessage(ride, position, 'button'));
+    clearRide();
+    setOverlay('arrived', { title: `${contactName} weiß, dass du angekommen bist.` });
+  } catch {
+    setOverlay('error', {
+      title: 'Das hat leider nicht geklappt.',
+      sub: config.contact.phone ? `Bitte ${contactName} anrufen.` : 'Bitte später noch einmal versuchen.',
+      call: true,
+    });
+  }
+}
+
 // ---------- Bedienelemente ----------
+
+const arrivedText = document.createElement('span');
+arrivedText.className = 'label';
+arrivedText.innerHTML = '<strong>Ich bin angekommen</strong><small id="ride-dest"></small>';
+$('arrived').replaceChildren(icon('check'), arrivedText);
+$('arrived').addEventListener('click', confirmArrival);
 
 $('overlay-help').textContent = `${contactName} soll bestellen`;
 $('overlay-help').addEventListener('click', () => currentDest && requestHelp(currentDest));
@@ -306,5 +481,7 @@ if ('serviceWorker' in navigator) {
 }
 
 render();
+renderRide();
 restorePending();
 startWatchingReplies();
+updateLocation();

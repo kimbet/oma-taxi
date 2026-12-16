@@ -5,7 +5,9 @@
 //   npm run e2e -- http://localhost:8080/
 //
 // Ablauf: Omas App (Modus „familie“) sendet einen Hilferuf → Antwort-Seite klickt
-// „Auto ist bestellt“ → Omas App muss die Antwort anzeigen.
+// „Auto ist bestellt“ → Omas App muss die Antwort anzeigen. Danach: Fahrt melden
+// (Start mit Standort und Fahrtzeit, Ankunft per Knopf und automatisch am Ziel,
+// „Uber nicht aufgegangen“). Der Standort wird dabei simuliert.
 
 import { spawn } from 'node:child_process';
 import { mkdtempSync, rmSync, existsSync } from 'node:fs';
@@ -40,6 +42,10 @@ async function waitFor(fn, what, timeoutMs = 20000, everyMs = 250) {
 async function openTab(url) {
   const res = await fetch(`http://127.0.0.1:${PORT}/json/new?${encodeURI(url)}`, { method: 'PUT' });
   const { webSocketDebuggerUrl } = await res.json();
+  return connect(webSocketDebuggerUrl);
+}
+
+async function connect(webSocketDebuggerUrl) {
   const ws = new WebSocket(webSocketDebuggerUrl);
   await new Promise((r, j) => { ws.onopen = r; ws.onerror = j; });
   let id = 0;
@@ -106,7 +112,7 @@ async function main() {
     const requests = await waitFor(async () => {
       const m = await poll(topics(channel).help, '10m');
       return m.length ? m : null;
-    }, 'Hilferuf bei ntfy');
+    }, 'Hilferuf bei ntfy', 30000, 5000);
     log(`✓ ntfy: Hilferuf angekommen („${requests[0].title}“)`);
 
     // 2) Antwort-Seite öffnen (wie per Tipp auf die Push-Nachricht) und antworten
@@ -158,6 +164,60 @@ async function main() {
     const reappeared = await oma.evaluate(`!document.getElementById('overlay').hidden`);
     if (reappeared) throw new Error(`Bestätigte Nachricht erscheint erneut: ${await oma.evaluate(overlayTitle)}`);
     log('✓ Bestätigte Nachrichten erscheinen nach Neuladen nicht erneut');
+
+    // 6) Seit dem Hilferuf läuft eine Fahrt: Oma drückt „Ich bin angekommen“
+    const helpMessages = async () => poll(topics(channel).help, '10m');
+    const waitForHelpMessage = (text, what) => waitFor(async () => {
+      const found = (await helpMessages()).filter((m) => m.title.includes(text));
+      return found.length ? found[found.length - 1] : null;
+    }, what, 40000, 5000);
+    await waitFor(() => oma.evaluate(`!document.getElementById('arrived').hidden`), 'Knopf „Ich bin angekommen“');
+    await oma.evaluate(`document.getElementById('arrived').click(); true`);
+    await waitFor(() => oma.evaluate(`document.getElementById('overlay-title').textContent.includes('angekommen')`),
+      'Bestätigung der Ankunft bei Oma').catch(async (err) => {
+      throw new Error(`${err.message} (angezeigt: „${await oma.evaluate(`document.getElementById('overlay-title').textContent`)}“)`);
+    });
+    const byButton = await waitForHelpMessage('ist angekommen', 'Ankunftsmeldung (Knopf)');
+    if (!byButton.message.includes('gedrückt')) throw new Error(`Unerwartete Meldung: ${byButton.message}`);
+    log('✓ Ankunft per Knopf gemeldet');
+    await oma.evaluate(`document.getElementById('overlay-close').click(); true`);
+    if (!(await oma.evaluate(`document.getElementById('arrived').hidden`))) throw new Error('Knopf bleibt nach Ankunft sichtbar');
+
+    // 7) Modus „uber“ mit Standort: Start melden, dann am Ziel automatisch Ankunft
+    const version = await (await fetch(`http://127.0.0.1:${PORT}/json/version`)).json();
+    const br = await connect(version.webSocketDebuggerUrl);
+    await br.send('Browser.grantPermissions', { origin: new URL(BASE).origin, permissions: ['geolocation'] });
+    const setPosition = (p) => oma.send('Emulation.setGeolocationOverride', { latitude: p.lat, longitude: p.lng, accuracy: 20 });
+    const startPos = { lat: 52.5254, lng: 13.3796 };
+    const target = config.destinations[0];
+    await setPosition(startPos);
+    const uberConfig = { ...config, mode: 'uber', linkFormat: 'scheme', help: { ...config.help, sendLocation: true } };
+    await oma.evaluate(`localStorage.setItem('oma-taxi-config-v1', ${JSON.stringify(JSON.stringify(uberConfig))}); true`);
+    await oma.goto(new URL('index.html', BASE).href);
+    await oma.send('Page.bringToFront');
+    await sleep(4000); // Standort und Fahrzeiten vorab holen
+    await oma.evaluate(`document.querySelector('.btn-dest').click(); true`);
+    await fam.send('Page.bringToFront'); // Uber ist „offen“: Omas App im Hintergrund
+    const started = await waitForHelpMessage('bestellt eine Fahrt', 'Fahrt-Start bei ntfy');
+    for (const part of ['Ziel: Testziel', 'Fahrtzeit: ca.', 'Standort: https://www.google.com/maps?q=52.5254,13.3796']) {
+      if (!started.message.includes(part)) throw new Error(`Fahrt-Start ohne „${part}“: ${started.message}`);
+    }
+    log(`✓ Fahrt-Start gemeldet: ${started.message.split('\n')[1]}`);
+    await setPosition({ lat: target.lat + 0.0005, lng: target.lng });
+    await oma.send('Page.bringToFront'); // Oma öffnet die App am Ziel
+    const auto = await waitFor(async () => {
+      const found = (await helpMessages()).filter((m) => m.title.includes('ist angekommen') && m.message.includes('Automatisch'));
+      return found[0] || null;
+    }, 'automatische Ankunftsmeldung', 45000, 5000);
+    log(`✓ Ankunft am Ziel automatisch erkannt (${auto.message.split('\n')[1]})`);
+
+    // 8) Uber geht nicht auf (Seite bleibt sichtbar): Familie wird informiert
+    await oma.evaluate(`document.querySelector('.btn-dest').click(); true`);
+    await waitFor(() => oma.evaluate(`document.getElementById('overlay-title').textContent.includes('nicht aufgegangen')`),
+      'Hinweis „Uber ist nicht aufgegangen“', 15000);
+    await waitForHelpMessage('nicht aufgegangen', 'Meldung „Uber nicht aufgegangen“');
+    log('✓ „Uber ist nicht aufgegangen“ an die Familie gemeldet');
+    br.close();
     log('\nERGEBNIS: alles funktioniert');
     oma.close();
     fam.close();

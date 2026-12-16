@@ -31,27 +31,50 @@ export function replyPageUrl(baseUrl, channel) {
   return new URL('antworten.html', baseUrl).href + '#t=' + channel;
 }
 
-// Baut die Push-Nachricht an die Familie. Die Ziel- und Standortdaten stecken
-// zusätzlich maschinenlesbar im Klick-Link (Parameter r), damit die
-// Antwort-Seite daraus einen fertigen Uber-Link bauen kann.
-export function buildHelpRequest({ person, dest, position, channel, baseUrl }) {
-  const lines = [`Ziel: ${dest.label}${dest.address ? ` (${dest.address})` : ''}`];
-  if (position) {
-    lines.push(`Standort: https://www.google.com/maps?q=${position.lat},${position.lng}` +
-      (position.accuracy ? ` (±${Math.round(position.accuracy)} m)` : ''));
-  } else {
-    lines.push('Standort: unbekannt – bitte nachfragen');
-  }
+// Ziel und Standort stecken zusätzlich maschinenlesbar im Klick-Link
+// (Parameter r), damit die Antwort-Seite daraus einen Uber-Link bauen kann.
+function requestClick({ dest, position, channel, baseUrl }) {
   const data = {
     d: { label: dest.label, address: dest.address || '', lat: dest.lat, lng: dest.lng },
     p: position ? { lat: position.lat, lng: position.lng } : null,
   };
-  const click = replyPageUrl(baseUrl, channel) + '&r=' + encodeURIComponent(JSON.stringify(data));
+  return replyPageUrl(baseUrl, channel) + '&r=' + encodeURIComponent(JSON.stringify(data));
+}
+
+function destLine(dest) {
+  return `Ziel: ${dest.label}${dest.address ? ` (${dest.address})` : ''}`;
+}
+
+function positionLine(position, unknownText) {
+  if (!position) return `Standort: ${unknownText}`;
+  return `Standort: ${mapsUrl(position)}` +
+    (position.accuracy ? ` (±${Math.round(position.accuracy)} m)` : '');
+}
+
+export function mapsUrl(p) {
+  return `https://www.google.com/maps?q=${p.lat},${p.lng}`;
+}
+
+// Uhrzeit als „14:05“ in der Zeitzone des Geräts.
+export function clock(ms) {
+  return new Date(ms).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' });
+}
+
+function durationLine(durationS, nowMs) {
+  if (!(durationS > 0)) return null;
+  const minutes = Math.max(1, Math.round(durationS / 60));
+  return `Fahrtzeit: ca. ${minutes} Min., Ankunft etwa ${clock(nowMs + durationS * 1000)} Uhr ` +
+    '(geschätzt, ohne Wartezeit aufs Auto)';
+}
+
+// Baut die Push-Nachricht an die Familie, wenn Oma um Hilfe bittet.
+export function buildHelpRequest({ person, dest, position, channel, baseUrl, durationS = null, nowMs = Date.now() }) {
+  const lines = [destLine(dest), durationLine(durationS, nowMs), positionLine(position, 'unbekannt – bitte nachfragen')];
+  const click = requestClick({ dest, position, channel, baseUrl });
   return {
     topic: topics(channel).help,
     title: `${person || 'Oma'} möchte fahren`,
-    message: lines.join('\n'),
-    tags: ['taxi'],
+    message: lines.filter(Boolean).join('\n'),
     priority: 5,
     click,
     actions: [{ action: 'view', label: 'Antworten', url: click }],
@@ -59,7 +82,97 @@ export function buildHelpRequest({ person, dest, position, channel, baseUrl }) {
 }
 
 export function buildReply(channel, text) {
-  return { topic: topics(channel).reply, message: text, tags: ['speech_balloon'] };
+  return { topic: topics(channel).reply, message: text };
+}
+
+// ---------- Fahrten melden ----------
+// Omas App weiß nur, dass sie einen Ziel-Knopf gedrückt hat und Uber aufging.
+// Ob die Fahrt in Uber wirklich bestätigt wurde, kann sie nicht sehen.
+
+export function buildRideStart({ person, dest, position, durationS, channel, baseUrl, nowMs = Date.now() }) {
+  const lines = [
+    destLine(dest),
+    durationLine(durationS, nowMs),
+    positionLine(position, 'unbekannt'),
+    'Uber ist geöffnet. Ob die Fahrt dort bestätigt wurde, zeigt nur Uber.',
+  ];
+  const click = requestClick({ dest, position, channel, baseUrl });
+  const actions = [{ action: 'view', label: 'Antworten', url: click }];
+  if (position) actions.unshift({ action: 'view', label: 'Standort', url: mapsUrl(position) });
+  return {
+    topic: topics(channel).help,
+    title: `${person || 'Oma'} bestellt eine Fahrt`,
+    message: lines.filter(Boolean).join('\n'),
+    priority: 3,
+    click,
+    actions,
+  };
+}
+
+export function buildRideNotOpened({ person, dest, channel, baseUrl }) {
+  const click = requestClick({ dest, position: null, channel, baseUrl });
+  return {
+    topic: topics(channel).help,
+    title: `Uber ist bei ${person || 'Oma'} nicht aufgegangen`,
+    message: `${destLine(dest)}\nVielleicht anrufen oder die Fahrt für sie bestellen.`,
+    priority: 4,
+    click,
+    actions: [{ action: 'view', label: 'Antworten', url: click }],
+  };
+}
+
+// how: 'auto' = am Zielort erkannt, 'button' = Oma hat „Ich bin angekommen“ gedrückt.
+export function buildRideArrived({ person, ride, position, how, channel, nowMs = Date.now() }) {
+  const lines = [
+    destLine(ride.dest),
+    `Losgefahren gegen ${clock(ride.startedAt)} Uhr, Ankunft gemeldet um ${clock(nowMs)} Uhr`,
+    how === 'button' ? 'Sie hat „Ich bin angekommen“ gedrückt.' : 'Automatisch erkannt: Ihr Handy ist am Zielort.',
+  ];
+  if (position) lines.push(positionLine(position, ''));
+  return {
+    topic: topics(channel).help,
+    title: `${person || 'Oma'} ist angekommen`,
+    message: lines.join('\n'),
+    priority: 3,
+    ...(position ? { click: mapsUrl(position) } : {}),
+  };
+}
+
+// Luftlinie in Metern (Haversine).
+export function distanceMeters(a, b) {
+  const rad = (x) => (x * Math.PI) / 180;
+  const dLat = rad(b.lat - a.lat);
+  const dLng = rad(b.lng - a.lng);
+  const h = Math.sin(dLat / 2) ** 2 + Math.cos(rad(a.lat)) * Math.cos(rad(b.lat)) * Math.sin(dLng / 2) ** 2;
+  return 2 * 6371000 * Math.asin(Math.sqrt(h));
+}
+
+export const ARRIVAL_RADIUS_M = 300;
+
+// Am Ziel, wenn innerhalb des Radius. Bei ungenauem Standort (z. B. ±150 m im
+// Gebäude) wird der Radius entsprechend größer, höchstens aber 600 m.
+export function isAtDestination(position, dest, radiusM = ARRIVAL_RADIUS_M) {
+  if (!position) return false;
+  const slack = Math.min(position.accuracy || 0, radiusM);
+  return distanceMeters(position, dest) <= radiusM + slack;
+}
+
+// Notlösung, wenn der Routendienst nicht antwortet: Umweg-Faktor 1,4 auf die
+// Luftlinie, Stadtverkehr mit 25 km/h.
+export function roughDurationS(from, to) {
+  return Math.round((distanceMeters(from, to) * 1.4) / (25 / 3.6));
+}
+
+// Fahrzeit mit dem Auto laut OSRM (freier Routendienst auf OpenStreetMap-Basis,
+// ohne Verkehrslage). Gibt Sekunden zurück.
+export async function routeDurationS(from, to, fetchFn = fetch) {
+  const url = `https://router.project-osrm.org/route/v1/driving/${from.lng},${from.lat};${to.lng},${to.lat}?overview=false`;
+  const res = await fetchFn(url);
+  if (!res.ok) throw new Error(`Routendienst antwortet mit HTTP ${res.status}`);
+  const data = await res.json();
+  const seconds = data?.routes?.[0]?.duration;
+  if (data?.code !== 'Ok' || !(seconds >= 0)) throw new Error('Keine Route gefunden');
+  return seconds;
 }
 
 // Liest die Anfrage-Daten aus dem Klick-Link einer Hilfe-Nachricht.
@@ -88,11 +201,15 @@ export function parseNdjson(text) {
   });
 }
 
-export async function publish(payload, fetchFn = fetch) {
+// Als text/plain gesendet: ntfy liest den JSON-Text trotzdem, und der Browser
+// muss vorher nicht nachfragen (kein CORS-Preflight). keepalive: Die Nachricht
+// geht auch dann noch raus, wenn das iPhone gerade zu Uber wechselt.
+export async function publish(payload, fetchFn = fetch, { keepalive = false } = {}) {
   const res = await fetchFn(NTFY_SERVER + '/', {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers: { 'Content-Type': 'text/plain;charset=UTF-8' },
     body: JSON.stringify(payload),
+    keepalive,
   });
   if (!res.ok) throw new Error(`ntfy antwortet mit HTTP ${res.status}`);
   return res.json();

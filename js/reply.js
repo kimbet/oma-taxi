@@ -6,7 +6,8 @@ import {
 import { buildUberLink, resolveFormat, isValidCoordinate } from './uber-link.js';
 
 const CHANNEL_KEY = 'oma-taxi-reply-channel';
-const POLL_MS = 10000;
+// Pro Durchlauf 2 Anfragen; ntfy.sh erlaubt im Schnitt etwa 1 pro 5 s.
+const POLL_MS = 30000;
 const $ = (id) => document.getElementById(id);
 
 function getChannel() {
@@ -40,7 +41,7 @@ function renderRequests(messages) {
   const box = $('requests');
   box.replaceChildren();
   if (messages.length === 0) {
-    box.innerHTML = '<p class="help">Keine Anfragen in den letzten 24 Stunden.</p>';
+    box.innerHTML = '<p class="help">Keine Meldungen in den letzten 24 Stunden.</p>';
     return;
   }
   const template = $('request-template');

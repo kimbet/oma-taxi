@@ -3,6 +3,8 @@ import assert from 'node:assert/strict';
 import {
   topics, isValidChannel, randomChannel, replyPageUrl, buildHelpRequest, buildReply,
   parseRequestFromClick, parseNdjson, publish, poll, newestReplyWindowStart, isNewerThanSeen, NTFY_SERVER,
+  buildRideStart, buildRideNotOpened, buildRideArrived, distanceMeters, isAtDestination, roughDurationS,
+  routeDurationS,
 } from '../js/help.js';
 
 const channel = 'oma-abcdefghijkmnpqrstu';
@@ -66,7 +68,7 @@ test('kaputte oder fremde Klick-Links ergeben null bzw. ungültige Zahlen', () =
 
 test('Antwort geht an das Antwort-Thema', () => {
   assert.deepEqual(buildReply(channel, 'Auto kommt'), {
-    topic: `${channel}-antwort`, message: 'Auto kommt', tags: ['speech_balloon'],
+    topic: `${channel}-antwort`, message: 'Auto kommt',
   });
 });
 
@@ -81,6 +83,11 @@ test('publish schickt JSON an ntfy und meldet Fehler', async () => {
   assert.equal(call.url, NTFY_SERVER + '/');
   assert.equal(call.opts.method, 'POST');
   assert.deepEqual(JSON.parse(call.opts.body), { topic: 't', message: 'm' });
+  // text/plain: kein CORS-Preflight nötig
+  assert.match(call.opts.headers['Content-Type'], /^text\/plain/);
+  assert.equal(call.opts.keepalive, false);
+  await publish({}, ok, { keepalive: true });
+  assert.equal(call.opts.keepalive, true);
   await assert.rejects(publish({}, async () => ({ ok: false, status: 429 })), /429/);
 });
 
@@ -107,4 +114,76 @@ test('bereits gesehene Antworten werden nicht erneut angezeigt', () => {
   assert.equal(isNewerThanSeen({ id: 'xyz', time: 100 }, seen), true);
   assert.equal(isNewerThanSeen({ id: 'new', time: 101 }, seen), true);
   assert.equal(isNewerThanSeen({ id: 'any', time: 1 }, null), true);
+});
+
+// ---------- Fahrten melden ----------
+
+const start = { lat: 52.5254, lng: 13.3796 }; // Charité
+const noEmoji = (text) => !/\p{Extended_Pictographic}/u.test(text);
+
+test('Fahrt-Start: Ziel, Fahrtzeit, Standort, ohne Emojis', () => {
+  const now = Date.UTC(2026, 11, 16, 13, 0);
+  const msg = buildRideStart({
+    person: 'Oma Erna', dest, position: { ...start, accuracy: 18 }, durationS: 482, channel, baseUrl, nowMs: now,
+  });
+  assert.equal(msg.topic, `${channel}-hilfe`);
+  assert.equal(msg.title, 'Oma Erna bestellt eine Fahrt');
+  assert.equal(msg.priority, 3);
+  assert.match(msg.message, /Ziel: Nach Hause \(Alexanderplatz/);
+  assert.match(msg.message, /Fahrtzeit: ca\. 8 Min\., Ankunft etwa \d\d:\d\d Uhr/);
+  assert.match(msg.message, /Standort: https:\/\/www\.google\.com\/maps\?q=52\.5254,13\.3796 \(±18 m\)/);
+  assert.equal(msg.actions[0].label, 'Standort');
+  assert.deepEqual(parseRequestFromClick(msg.click).pickup, { ...start, label: 'Abholort' });
+  assert.ok(noEmoji(msg.title + msg.message) && !msg.tags);
+});
+
+test('Fahrt-Start ohne Standort: keine Fahrtzeit, kein Standort-Knopf', () => {
+  const msg = buildRideStart({ person: '', dest, position: null, durationS: null, channel, baseUrl });
+  assert.equal(msg.title, 'Oma bestellt eine Fahrt');
+  assert.doesNotMatch(msg.message, /Fahrtzeit/);
+  assert.match(msg.message, /Standort: unbekannt/);
+  assert.deepEqual(msg.actions.map((a) => a.label), ['Antworten']);
+});
+
+test('Uber nicht aufgegangen: höhere Priorität, Link zur Antwort-Seite', () => {
+  const msg = buildRideNotOpened({ person: 'Erna', dest, channel, baseUrl });
+  assert.equal(msg.title, 'Uber ist bei Erna nicht aufgegangen');
+  assert.equal(msg.priority, 4);
+  assert.equal(parseRequestFromClick(msg.click).dest.label, 'Nach Hause');
+});
+
+test('Ankunft: automatisch erkannt oder per Knopf', () => {
+  const ride = { dest, startedAt: Date.UTC(2026, 11, 16, 13, 0) };
+  const auto = buildRideArrived({ person: 'Erna', ride, position: { ...dest, accuracy: 10 }, how: 'auto', channel });
+  assert.equal(auto.title, 'Erna ist angekommen');
+  assert.match(auto.message, /Automatisch erkannt/);
+  assert.match(auto.message, /Losgefahren gegen \d\d:\d\d Uhr, Ankunft gemeldet um \d\d:\d\d Uhr/);
+  assert.match(auto.click, /maps\?q=52\.5219,13\.4132/);
+  const button = buildRideArrived({ person: '', ride, position: null, how: 'button', channel });
+  assert.equal(button.title, 'Oma ist angekommen');
+  assert.match(button.message, /„Ich bin angekommen“ gedrückt/);
+  assert.equal(button.click, undefined);
+  assert.ok(noEmoji(auto.message + button.message));
+});
+
+test('Entfernung und Ankunfts-Erkennung', () => {
+  const d = distanceMeters(start, dest); // Charité → Alexanderplatz, Luftlinie ca. 2,3 km
+  assert.ok(d > 2200 && d < 2450, String(d));
+  assert.equal(isAtDestination(null, dest), false);
+  assert.equal(isAtDestination({ lat: 52.5225, lng: 13.4132, accuracy: 15 }, dest), true); // ~70 m
+  assert.equal(isAtDestination({ lat: 52.5260, lng: 13.4132, accuracy: 15 }, dest), false); // ~450 m
+  // ungenauer Standort im Gebäude: Radius wächst mit, höchstens auf das Doppelte
+  assert.equal(isAtDestination({ lat: 52.5260, lng: 13.4132, accuracy: 200 }, dest), true);
+  assert.equal(isAtDestination({ lat: 52.5280, lng: 13.4132, accuracy: 5000 }, dest), false); // ~680 m
+});
+
+test('Fahrzeit: Routendienst, sonst grobe Schätzung', async () => {
+  let url;
+  const ok = async (u) => { url = u; return { ok: true, json: async () => ({ code: 'Ok', routes: [{ duration: 482.1 }] }) }; };
+  assert.equal(await routeDurationS(start, dest, ok), 482.1);
+  assert.match(url, /driving\/13\.3796,52\.5254;13\.4132,52\.5219\?overview=false$/);
+  await assert.rejects(routeDurationS(start, dest, async () => ({ ok: true, json: async () => ({ code: 'NoRoute' }) })));
+  await assert.rejects(routeDurationS(start, dest, async () => ({ ok: false, status: 429 })), /429/);
+  const rough = roughDurationS(start, dest); // ~2,3 km × 1,4 bei 25 km/h ≈ 7–8 Min.
+  assert.ok(rough > 400 && rough < 500, String(rough));
 });

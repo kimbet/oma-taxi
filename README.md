@@ -29,9 +29,11 @@ bestellt dann und antwortet, und die Antwort erscheint groß auf Omas Bildschirm
    und Telefonnummer für den Anruf-Knopf eintragen.
 4. Hilferuf: „Neuen Kanal-Code erzeugen“ → Speichern. Auf **deinem** Handy die App
    **ntfy** installieren und das angezeigte Thema abonnieren. „Test-Nachricht“ senden.
-5. „Zur Startseite“, fertig. Später wieder in die Einrichtung: Zahnrad oben rechts
+5. Standort ohne Nachfragen: auf Omas iPhone Einstellungen → Apps → Safari →
+   Standort → **„Erlauben“**. Sonst fragt das iPhone bei jedem Öffnen nach.
+6. „Zur Startseite“, fertig. Später wieder in die Einrichtung: Zahnrad oben rechts
    2 Sekunden gedrückt halten. Vor größeren Änderungen „Sicherung“ exportieren.
-6. Probefahrt-Test (siehe Checkliste).
+7. Probefahrt-Test (siehe Checkliste).
 
 ## Test-Checkliste (mit Oma, vor dem Ernstfall)
 
@@ -43,6 +45,29 @@ bestellt dann und antwortet, und die Antwort erscheint groß auf Omas Bildschirm
 - [ ] Hilferuf: Kommt die Push-Nachricht an? Erscheint deine Antwort bei Oma?
 - [ ] Fragt das iPhone beim Standort jedes Mal nach? Falls das stört, „Standort
       mitschicken“ ausschalten.
+- [ ] Fahrt melden: Kommt beim Drücken eines Ziels „Oma bestellt eine Fahrt“ mit
+      Standort und Fahrtzeit? Kommt am Ziel „Oma ist angekommen“ (App dort öffnen
+      oder „Ich bin angekommen“ drücken)?
+
+## Fahrten melden: was geht und was nicht
+
+Wenn „Fahrten melden“ eingeschaltet ist, schickt Omas App an das ntfy-Thema:
+
+- **Beim Drücken eines Ziels:** Ziel, Omas Standort und geschätzte Fahrtzeit mit
+  Ankunftszeit (OpenStreetMap-Routing, ohne Verkehr und ohne Wartezeit aufs Auto).
+- **Wenn Uber nicht aufgeht:** eine Warnung, damit du anrufen oder bestellen kannst.
+- **Bei Ankunft:** wenn Oma die App am Ziel öffnet (automatisch, Umkreis 300 m)
+  oder auf „Ich bin angekommen“ drückt. Der Knopf erscheint während der Fahrt
+  oben auf der Startseite und verschwindet nach der Meldung oder nach 4 Stunden.
+
+Grenzen: Die App sieht nicht, ob die Fahrt in Uber wirklich bestätigt wurde, und
+eine Web-App darf auf dem iPhone im Hintergrund nicht den Standort verfolgen.
+Für eine echte Live-Verfolgung bietet Uber selbst **„Fahrtstatus teilen“**: während
+der Fahrt nach oben wischen, „Fahrtstatus teilen“, Kontakt wählen. Du bekommst dann
+einen Link mit Fahrer, Auto und Live-Position. In den Sicherheits-Einstellungen
+lassen sich Vertrauenskontakte und eine Erinnerung zum Teilen hinterlegen (auf
+Omas iPhone ausprobieren, wie viel davon automatisch geht).
+Quelle: https://www.uber.com/de/de/ride/how-it-works/share-status/
 
 ## Entwicklung
 
@@ -59,4 +84,8 @@ Dateien `SHELL` in `sw.js` ergänzen und `CACHE` hochzählen.
 Adressen, Telefonnummer und Kanal-Code liegen nur im Speicher von Omas Handy, nicht
 im Code. Hilferufe (Ziel, ggf. Standort) laufen über den öffentlichen Dienst
 ntfy.sh. Wer den Kanal-Code kennt, kann mitlesen, deshalb ist er lang und zufällig.
-Die Adresssuche fragt OpenStreetMap (Nominatim).
+Die Adresssuche fragt OpenStreetMap (Nominatim). Für die Fahrtzeit gehen Omas
+Standort und das Ziel an den freien Routendienst OSRM (router.project-osrm.org).
+
+ntfy.sh erlaubt pro Gerät im Schnitt etwa eine Anfrage alle 5 Sekunden. Omas App
+fragt deshalb nur alle 15 s nach Antworten, die Antwort-Seite alle 30 s.

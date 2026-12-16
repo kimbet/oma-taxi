@@ -16,7 +16,7 @@ export function emptyConfig() {
     contact: { name: '', phone: '' },
     linkFormat: 'auto',
     mode: 'uber',
-    help: { person: '', channel: '', sendLocation: true },
+    help: { person: '', channel: '', sendLocation: true, reportRides: true },
     destinations: [],
   };
 }
@@ -45,6 +45,7 @@ export function normalizeConfig(raw) {
   cfg.help.person = str(raw.help?.person).slice(0, 20);
   cfg.help.channel = str(raw.help?.channel);
   cfg.help.sendLocation = raw.help?.sendLocation !== false;
+  cfg.help.reportRides = raw.help?.reportRides !== false;
   if (Array.isArray(raw.destinations)) {
     cfg.destinations = raw.destinations.slice(0, MAX_DESTINATIONS).map((d) => ({
       label: str(d?.label).slice(0, MAX_LABEL_LENGTH),

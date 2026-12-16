@@ -121,6 +121,21 @@ document.getElementById('channel-new').addEventListener('click', () => {
   setStatus('Neuer Kanal-Code erzeugt. Noch „Speichern“ drücken.');
 });
 
+// Thema per WhatsApp/SMS/Mail ans eigene Handy schicken, statt es abzutippen.
+document.getElementById('topic-share').addEventListener('click', async () => {
+  const topic = document.getElementById('help-topic').textContent;
+  const text = `ntfy-Thema für Omas Taxi-App (in ntfy bei „+“ einfügen):\n${topic}`;
+  if (navigator.share) {
+    try {
+      await navigator.share({ text });
+    } catch {
+      // abgebrochen: nichts tun
+    }
+    return;
+  }
+  location.href = `mailto:?subject=${encodeURIComponent('ntfy-Thema')}&body=${encodeURIComponent(text)}`;
+});
+
 document.querySelectorAll('[data-copy]').forEach((btn) => {
   btn.addEventListener('click', async () => {
     const text = document.getElementById(btn.dataset.copy).textContent;

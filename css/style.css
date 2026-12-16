@@ -271,6 +271,18 @@ body.setup .btn-inline { display: inline-flex; padding: 0.2rem 0.6rem; font-size
   padding: 0.05rem 0.35rem;
   border-radius: 0.3rem;
 }
+.steps .topic {
+  display: block;
+  margin: 0.4rem 0;
+  padding: 0.6rem 0.75rem;
+  font-family: ui-monospace, Menlo, Consolas, monospace;
+  font-size: 1rem;
+  line-height: 1.4;
+  letter-spacing: 0.03em;
+  user-select: all;
+  -webkit-user-select: all;
+}
+.steps .help { display: block; margin-top: 0.3rem; }
 .icon-pick { display: flex; align-items: center; gap: 0.75rem; }
 .icon-preview { display: flex; font-size: 1.6rem; flex: none; width: 1.6rem; }
 .card {

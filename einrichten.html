@@ -44,7 +44,14 @@
         </div>
         <ol id="help-steps" class="steps" hidden>
           <li>Auf <strong>deinem</strong> Handy die App <strong>„ntfy“</strong> installieren (App Store / Google Play).</li>
-          <li>In ntfy auf „+“ tippen und dieses Thema abonnieren: <code id="help-topic"></code> <button type="button" class="btn btn-secondary btn-inline" data-copy="help-topic">Kopieren</button></li>
+          <li>In ntfy auf „+“ tippen und dieses Thema abonnieren:
+            <code id="help-topic" class="topic"></code>
+            <span class="actions">
+              <button type="button" id="topic-share" class="btn btn-primary">An mein Handy schicken</button>
+              <button type="button" class="btn btn-secondary" data-copy="help-topic">Kopieren</button>
+            </span>
+            <span class="help">Nicht abtippen: „An mein Handy schicken“ öffnet WhatsApp, SMS oder Mail. Im Code kommen kein l, o, 0 und 1 vor.</span>
+          </li>
           <li>Speichern, dann testen: <button type="button" id="help-test" class="btn btn-secondary btn-inline">Probe-Hilferuf an mich senden</button></li>
           <li>Auf deinem Handy auf die Push-Nachricht tippen. Es öffnet sich deine Antwort-Seite (<a id="reply-link" target="_blank" rel="noopener"></a>). Dort z. B. „Auto ist bestellt“ drücken.</li>
           <li>Die Antwort erscheint auf <strong>Omas Handy</strong> groß auf der Startseite, sobald die App dort offen ist. Auf deinem Handy kommt dafür keine Push-Nachricht.</li>

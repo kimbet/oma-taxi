@@ -36,6 +36,10 @@ Safari** unterstützen: kein `Object.hasOwn`, kein `Array.prototype.at`, kein
   Omas App zeigt **jede** neue Antwort der letzten 30 min (auch ohne eigenen Hilferuf), sobald
   sie sichtbar ist. Nach „OK“ gilt sie als gesehen (`oma-taxi-reply-seen`). Antworten erzeugen
   keine Push-Nachricht bei der Familie, nur das Thema `-hilfe` ist abonniert.
+  **ntfy.sh blockiert seit Dez. 2026 das Senden aus Browsern fremder Websites** (403
+  `blocked`, auch für kimbet.github.io; Abrufen per GET geht weiter, Senden ohne Origin
+  aus Node auch). Hilferuf, Fahrt-Meldungen und Antworten aus dem Browser brauchen deshalb
+  einen eigenen Weg (Relay oder eigener ntfy-Server), siehe Roadmap.
   **Rate-Limit ntfy.sh:** ca. 1 Anfrage/5 s je IP (Burst 60). Omas App pollt alle 15 s,
   Antwort-Seite alle 30 s; nicht schneller machen. Mehrere E2E-Läufe hintereinander
   können 429 auslösen, dann einige Minuten warten.
@@ -45,6 +49,9 @@ Safari** unterstützen: kein `Object.hasOwn`, kein `Array.prototype.at`, kein
   Ziel geöffnet (300 m) oder Knopf „Ich bin angekommen“. Aktive Fahrt in `oma-taxi-ride`.
 - `js/uber-link.js`: Deeplink-Bau, reine Funktionen. Formate `ul`, `scheme`, `looking`, `auto`
 - `js/config.js`: Laden, Speichern und Validieren der Einstellungen
+- `js/secure.js`: Familien-Passwort (PBKDF2-Prüfwert für die Einrichtung) und HMAC-Signatur
+  der Antworten (Tag `sig1-<zeit>-<sig>`). Omas App zeigt nur signierte Antworten; ohne
+  `help.replyKey` ist der Hilferuf aus. Nie das Passwort speichern, nie in die Sicherung.
 - `js/icons.js`: Linien-Symbole als SVG. Alte Emoji-Einstellungen werden beim Laden umgestellt
 - `sw.js`: Offline-Cache (network-first). Bei neuen Dateien `SHELL` und `CACHE` anpassen
 - `tests/`: `npm test` (node:test, kein npm install nötig)
@@ -64,4 +71,6 @@ GitHub Pages aus `main` (Repo `kimbet/oma-taxi`, öffentlich): https://kimbet.gi
 - [x] Stufe 2b: Hilferuf über ntfy.sh und Antwort-Seite (End-to-End gegen ntfy.sh getestet)
 - [x] Hosting per GitHub Pages
 - [x] Fahrten melden (Start, Ankunft, Uber nicht aufgegangen), E2E mit simuliertem Standort
+- [x] Familien-Passwort: Einrichtung gesperrt, Antworten signiert
+- [ ] **Senden aus dem Browser wieder ermöglichen** (ntfy.sh blockiert fremde Websites)
 - [ ] Auf Omas echtem iPhone testen (Checkliste in README.md), Link-Format und Modus festlegen

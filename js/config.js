@@ -16,7 +16,10 @@ export function emptyConfig() {
     contact: { name: '', phone: '' },
     linkFormat: 'auto',
     mode: 'uber',
-    help: { person: '', channel: '', sendLocation: true, reportRides: true },
+    // replyKey/keyCheck: aus dem Familien-Passwort abgeleitet (js/secure.js)
+    help: { person: '', channel: '', sendLocation: true, reportRides: true, replyKey: '', keyCheck: '' },
+    // Prüfwert für das Familien-Passwort der Einrichtung (nie das Passwort selbst)
+    security: null,
     destinations: [],
   };
 }
@@ -46,6 +49,12 @@ export function normalizeConfig(raw) {
   cfg.help.channel = str(raw.help?.channel);
   cfg.help.sendLocation = raw.help?.sendLocation !== false;
   cfg.help.reportRides = raw.help?.reportRides !== false;
+  cfg.help.replyKey = str(raw.help?.replyKey);
+  cfg.help.keyCheck = str(raw.help?.keyCheck);
+  const sec = raw.security;
+  if (sec && typeof sec.salt === 'string' && typeof sec.hash === 'string' && sec.salt && sec.hash) {
+    cfg.security = { salt: sec.salt, hash: sec.hash, iterations: Number(sec.iterations) || undefined };
+  }
   if (Array.isArray(raw.destinations)) {
     cfg.destinations = raw.destinations.slice(0, MAX_DESTINATIONS).map((d) => ({
       label: str(d?.label).slice(0, MAX_LABEL_LENGTH),
@@ -84,6 +93,23 @@ export function loadConfig() {
     return { ...normalizeConfig(DEMO_CONFIG), demo: true };
   }
   return loadStoredConfig();
+}
+
+// Für die Sicherung: ohne Passwort-Prüfwert und Schlüssel. Wer die Sicherung
+// sieht, soll damit keine Antworten an Oma fälschen können.
+export function exportableConfig(cfg) {
+  const out = normalizeConfig(cfg);
+  delete out.security;
+  delete out.help.replyKey;
+  delete out.help.keyCheck;
+  return out;
+}
+
+// „Passwort vergessen“: alle Daten dieser App auf dem Gerät löschen.
+export function resetAll() {
+  for (const key of [STORAGE_KEY, 'oma-taxi-pending', 'oma-taxi-ride', 'oma-taxi-reply-seen']) {
+    localStorage.removeItem(key);
+  }
 }
 
 export function saveConfig(cfg) {

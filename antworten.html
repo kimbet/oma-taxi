@@ -19,7 +19,20 @@
       <div class="actions"><button type="button" id="channel-save" class="btn btn-primary">Übernehmen</button></div>
     </section>
 
+    <section id="unlock" hidden>
+      <form id="unlock-form">
+        <fieldset>
+          <legend>Familien-Passwort</legend>
+          <p class="help">Dasselbe Passwort wie in Omas Einrichtung. Damit werden deine Nachrichten unterschrieben: Oma sieht nur Nachrichten, die mit diesem Passwort unterschrieben sind. Gespeichert wird nur ein daraus abgeleiteter Schlüssel, nicht das Passwort.</p>
+          <label>Passwort <input id="unlock-password" type="password" autocomplete="current-password"></label>
+          <div class="actions"><button type="submit" class="btn btn-primary">Weiter</button></div>
+          <p id="unlock-status" class="status" role="status"></p>
+        </fieldset>
+      </form>
+    </section>
+
     <section id="reply" hidden>
+      <p id="warning" class="status error" role="alert" hidden></p>
       <fieldset>
         <legend>Antwort an Oma</legend>
         <p class="help">Erscheint groß auf Omas Startseite, sobald ihre App offen ist (bis 30 Minuten nach dem Senden). Sie bestätigt mit „OK“. Du bekommst dafür keine Push-Nachricht.</p>

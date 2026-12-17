@@ -34,6 +34,10 @@ test('ungültige Kanal-Codes werden abgelehnt', () => {
 
 test('Antwort-Seite liegt neben index.html und trägt den Kanal im Hash', () => {
   assert.equal(replyPageUrl(baseUrl, channel), `https://example.github.io/oma-taxi/antworten.html#t=${channel}`);
+  assert.equal(replyPageUrl(baseUrl, channel, 'KC123'), `https://example.github.io/oma-taxi/antworten.html#t=${channel}&k=KC123`);
+  const req = buildHelpRequest({ person: '', dest, position: null, channel, baseUrl, keyCheck: 'KC123' });
+  assert.equal(new URLSearchParams(new URL(req.click).hash.slice(1)).get('k'), 'KC123');
+  assert.equal(parseRequestFromClick(req.click).dest.label, 'Nach Hause');
 });
 
 test('Hilferuf mit Standort', () => {
@@ -67,8 +71,8 @@ test('kaputte oder fremde Klick-Links ergeben null bzw. ungültige Zahlen', () =
 });
 
 test('Antwort geht an das Antwort-Thema', () => {
-  assert.deepEqual(buildReply(channel, 'Auto kommt'), {
-    topic: `${channel}-antwort`, message: 'Auto kommt',
+  assert.deepEqual(buildReply(channel, 'Auto kommt', 'sig1-1-x'), {
+    topic: `${channel}-antwort`, message: 'Auto kommt', tags: ['sig1-1-x'],
   });
 });
 

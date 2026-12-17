@@ -13,7 +13,8 @@ import { spawn } from 'node:child_process';
 import { mkdtempSync, rmSync, existsSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { randomChannel, topics, poll } from '../js/help.js';
+import { randomChannel, topics, poll, publish } from '../js/help.js';
+import { deriveReplyKey, keyCheck, makeVerifier } from '../js/secure.js';
 
 const BASE = process.argv[2] || 'https://kimbet.github.io/oma-taxi/';
 const PORT = 9333;
@@ -89,11 +90,13 @@ async function main() {
     }, 'Browser-Start');
 
     const channel = randomChannel();
+    const password = 'Familien-Passwort fuer den Test';
+    const replyKey = await deriveReplyKey(password, channel);
     const config = {
       contact: { name: 'Testperson', phone: '' },
       linkFormat: 'auto',
       mode: 'familie',
-      help: { person: 'Test-Oma', channel, sendLocation: false },
+      help: { person: 'Test-Oma', channel, sendLocation: false, replyKey, keyCheck: await keyCheck(replyKey) },
       destinations: [{ label: 'Testziel', icon: 'home', address: 'Teststraße 1', lat: 52.52, lng: 13.41 }],
     };
     log(`Basis: ${BASE}\nKanal: ${channel}`);
@@ -106,7 +109,10 @@ async function main() {
     await oma.evaluate(`document.querySelector('.btn-dest').click(); true`);
     const sentTitle = await waitFor(
       () => oma.evaluate(`(t => t.includes('weiß Bescheid') && t)(document.getElementById('overlay-title').textContent)`),
-      'Bestätigung „weiß Bescheid“ bei Oma');
+      'Bestätigung „weiß Bescheid“ bei Oma').catch(async (err) => {
+      throw new Error(`${err.message} (angezeigt: „${await oma.evaluate(`document.getElementById('overlay-title').textContent`)}“, ` +
+        `Knöpfe: ${await oma.evaluate(`document.querySelectorAll('.btn-dest').length`)})`);
+    });
     log(`✓ Oma: ${sentTitle}`);
 
     const requests = await waitFor(async () => {
@@ -118,7 +124,15 @@ async function main() {
     // 2) Antwort-Seite öffnen (wie per Tipp auf die Push-Nachricht) und antworten
     const fam = await openTab('about:blank');
     await fam.goto(requests[0].click);
+    await waitFor(() => fam.evaluate(`!document.getElementById('unlock').hidden`), 'Passwort-Abfrage auf der Antwort-Seite');
+    await fam.evaluate(`document.getElementById('unlock-password').value = 'falsch geraten';
+      document.getElementById('unlock-form').requestSubmit(); true`);
+    await waitFor(() => fam.evaluate(`document.getElementById('unlock-status').textContent.includes('Falsches')`),
+      'falsches Passwort wird erkannt');
+    await fam.evaluate(`document.getElementById('unlock-password').value = ${JSON.stringify(password)};
+      document.getElementById('unlock-form').requestSubmit(); true`);
     await waitFor(() => fam.evaluate(`!document.getElementById('reply').hidden`), 'Antwort-Bereich sichtbar');
+    log('✓ Antwort-Seite: falsches Passwort abgelehnt, richtiges angenommen');
     await waitFor(() => fam.evaluate(`document.querySelectorAll('#requests .card').length > 0`), 'Anfrage auf Antwort-Seite');
     log('✓ Antwort-Seite: Anfrage wird angezeigt');
     await fam.evaluate(`document.querySelector('[data-reply]').click(); true`);
@@ -146,8 +160,16 @@ async function main() {
     const sub = await oma.evaluate(`document.getElementById('overlay-sub').textContent`);
     log(`✓ Oma sieht: „${shown}“ (${sub})`);
 
-    // 4) Oma drückt OK. Danach schickt die Familie eine Nachricht OHNE neuen Hilferuf.
+    // 4) Oma drückt OK. Ein Fremder, der nur den Kanal-Code kennt, schickt eine
+    //    gefälschte Nachricht: Die darf bei Oma NICHT erscheinen.
     await oma.evaluate(`document.getElementById('overlay-close').click(); true`);
+    await publish({ topic: topics(channel).reply, message: 'Hier ist Anna, ruf mich unter 0151 999 an' });
+    await sleep(20000); // länger als Omas Abfrage-Intervall (15 s)
+    const forgedShown = await oma.evaluate(`!document.getElementById('overlay').hidden`);
+    if (forgedShown) throw new Error(`Gefälschte Nachricht wird angezeigt: ${await oma.evaluate(overlayTitle)}`);
+    log('✓ Gefälschte Nachricht ohne Unterschrift erscheint bei Oma nicht');
+
+    // Danach schickt die Familie eine Nachricht OHNE neuen Hilferuf.
     await fam.send('Page.bringToFront');
     await fam.evaluate(`document.getElementById('reply-text').value = 'Ich hole dich um 15 Uhr ab'; document.getElementById('reply-send').click(); true`);
     await waitFor(() => fam.evaluate(`document.getElementById('status').textContent.includes('Gesendet')`), 'zweite Antwort gesendet');
@@ -156,6 +178,8 @@ async function main() {
       () => oma.evaluate(`(t => t.includes('15 Uhr') && !document.getElementById('overlay').hidden)(${overlayTitle})`),
       'Nachricht ohne Hilferuf auf Omas Bildschirm', 30000);
     log('✓ Oma sieht auch eine Nachricht ohne vorherigen Hilferuf');
+    await waitFor(() => fam.evaluate(`!document.getElementById('warning').hidden`), 'Warnung auf der Antwort-Seite');
+    log('✓ Antwort-Seite warnt vor der gefälschten Nachricht');
 
     // 5) Nach OK und Neuladen darf nichts erneut aufpoppen
     await oma.evaluate(`document.getElementById('overlay-close').click(); true`);
@@ -218,6 +242,23 @@ async function main() {
     await waitForHelpMessage('nicht aufgegangen', 'Meldung „Uber nicht aufgegangen“');
     log('✓ „Uber ist nicht aufgegangen“ an die Familie gemeldet');
     br.close();
+
+    // 9) Einrichtung ist mit dem Familien-Passwort geschützt
+    const locked = { ...uberConfig, security: await makeVerifier(password) };
+    await oma.evaluate(`localStorage.setItem('oma-taxi-config-v1', ${JSON.stringify(JSON.stringify(locked))}); true`);
+    await oma.goto(new URL('einrichten.html', BASE).href);
+    const lockState = await oma.evaluate(`[!document.getElementById('lock').hidden, document.getElementById('unlocked').hidden]`);
+    if (!lockState[0] || !lockState[1]) throw new Error('Einrichtung ist nicht gesperrt');
+    await oma.evaluate(`document.getElementById('unlock-password').value = 'falsch geraten';
+      document.getElementById('unlock-form').requestSubmit(); true`);
+    await waitFor(() => oma.evaluate(`document.getElementById('unlock-status').textContent.includes('Falsches')`),
+      'Einrichtung lehnt falsches Passwort ab');
+    if (!(await oma.evaluate(`document.getElementById('unlocked').hidden`))) throw new Error('Einrichtung trotz falschem Passwort offen');
+    await oma.evaluate(`document.getElementById('unlock-password').value = ${JSON.stringify(password)};
+      document.getElementById('unlock-form').requestSubmit(); true`);
+    await waitFor(() => oma.evaluate(`!document.getElementById('unlocked').hidden &&
+      document.querySelector('[name=contactName]').value === 'Testperson'`), 'Einrichtung mit richtigem Passwort offen');
+    log('✓ Einrichtung: gesperrt, falsches Passwort abgelehnt, richtiges öffnet sie');
     log('\nERGEBNIS: alles funktioniert');
     oma.close();
     fam.close();

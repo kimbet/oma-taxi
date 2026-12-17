@@ -14,7 +14,32 @@
     <h1>Einrichten</h1>
     <p>Diese Seite ist für die Familie, nicht für Oma. Alles wird <strong>nur auf diesem Gerät</strong> gespeichert.</p>
 
+    <section id="lock" hidden>
+      <form id="unlock-form">
+        <fieldset>
+          <legend>Familien-Passwort</legend>
+          <p class="help">Die Einrichtung ist geschützt, damit niemand heimlich Telefonnummer, Ziele oder Kanal-Code ändert.</p>
+          <label>Passwort <input id="unlock-password" type="password" autocomplete="current-password"></label>
+          <div class="actions"><button type="submit" class="btn btn-primary">Entsperren</button></div>
+          <p id="unlock-status" class="status" role="status"></p>
+        </fieldset>
+      </form>
+      <details class="backup">
+        <summary>Passwort vergessen?</summary>
+        <p class="help">Das Passwort lässt sich nicht wiederherstellen. Es bleibt nur, alles zurückzusetzen und die App neu einzurichten (Ziele, Telefonnummer, Kanal-Code, Passwort).</p>
+        <div class="actions"><button type="button" id="reset-all" class="btn btn-secondary">Alles zurücksetzen</button></div>
+      </details>
+    </section>
+
+    <div id="unlocked" hidden>
     <form id="form" novalidate>
+      <fieldset>
+        <legend>Familien-Passwort</legend>
+        <p class="help" id="password-help"></p>
+        <label>Neues Passwort <input name="password" type="password" autocomplete="new-password"></label>
+        <label>Passwort wiederholen <input name="password2" type="password" autocomplete="new-password"></label>
+      </fieldset>
+
       <fieldset>
         <legend>Anruf-Knopf</legend>
         <label>Name <input name="contactName" placeholder="z. B. Anna" maxlength="20" autocomplete="off"></label>
@@ -80,6 +105,7 @@
         <button type="button" id="backup-import" class="btn btn-secondary">Aus Text übernehmen</button>
       </div>
     </details>
+    </div>
   </main>
 
   <template id="slot-template">

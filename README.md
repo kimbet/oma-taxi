@@ -79,6 +79,25 @@ npm start       # lokaler Server auf http://localhost:8080
 Deployment: Push auf `main` → GitHub Pages veröffentlicht automatisch. Bei neuen
 Dateien `SHELL` in `sw.js` ergänzen und `CACHE` hochzählen.
 
+## Familien-Passwort
+
+Wird beim ersten Speichern in der Einrichtung festgelegt (mindestens 8 Zeichen).
+
+- **Die Einrichtung ist gesperrt:** Niemand kann ohne das Passwort Telefonnummer, Ziele
+  oder Kanal-Code ändern (z. B. die Anruf-Nummer gegen eine fremde tauschen).
+- **Nachrichten an Oma werden unterschrieben:** Die Antwort-Seite fragt einmal nach dem
+  Passwort. Omas App zeigt nur Nachrichten mit gültiger Unterschrift. Wer nur den
+  Kanal-Code kennt, kann sich Oma gegenüber also nicht als Familie ausgeben
+  (Enkeltrick). Fremde Nachrichten meldet die Antwort-Seite als Warnung.
+- Gespeichert wird nie das Passwort, nur abgeleitete Werte (PBKDF2, Web Crypto).
+- **Passwort vergessen:** Es lässt sich nicht wiederherstellen; nur „Alles zurücksetzen“.
+- Omas Startseite hat bewusst **kein** Passwort: Oma soll ohne Hürde fahren können, das
+  iPhone selbst ist mit Code/Touch ID gesperrt.
+- Grenzen: Wer den Kanal-Code kennt, kann Omas Meldungen (Ziel, Standort) mitlesen,
+  denn ntfy zeigt sie im Klartext an. Den Code also geheim halten. Die Sperre der
+  Einrichtung läuft im Browser: Gegen jemanden mit Omas entsperrtem iPhone und einem
+  Mac mit Entwicklerwerkzeugen schützt sie nicht.
+
 ## Datenschutz
 
 Adressen, Telefonnummer und Kanal-Code liegen nur im Speicher von Omas Handy, nicht

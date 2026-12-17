@@ -9,6 +9,7 @@ import {
   buildRideStart, buildRideNotOpened, buildRideArrived, isAtDestination, routeDurationS, roughDurationS,
   distanceMeters,
 } from './help.js';
+import { verifyReply } from './secure.js';
 import { icon } from './icons.js';
 
 const LONG_PRESS_MS = 2000;
@@ -28,7 +29,10 @@ const POSITION_MAX_AGE_MS = 10 * 60 * 1000;
 const config = loadConfig();
 const $ = (id) => document.getElementById(id);
 const contactName = config.contact.name || 'Die Familie';
-const helpReady = !config.demo && isValidChannel(config.help.channel);
+// Hilferuf und Antworten nur mit Kanal UND Familien-Passwort (Schlüssel für die
+// Signatur). Ohne Schlüssel könnte Oma gefälschte Nachrichten nicht erkennen.
+const helpReady = !config.demo && isValidChannel(config.help.channel) && Boolean(config.help.replyKey);
+const keyCheck = config.help.keyCheck;
 const mode = helpReady && config.mode === 'familie' ? 'familie' : 'uber';
 // Fahrten an die Familie melden (Start, Ankunft). Braucht einen Kanal.
 const tracking = helpReady && config.help.reportRides;
@@ -149,7 +153,7 @@ function showOpening(dest) {
 function showNotOpened() {
   if (tracking && loadRide()) {
     sendQuietly(buildRideNotOpened({
-      person: config.help.person, dest: currentDest, channel: config.help.channel, baseUrl: location.href,
+      person: config.help.person, dest: currentDest, channel: config.help.channel, baseUrl: location.href, keyCheck,
     }));
     clearRide();
   }
@@ -208,6 +212,7 @@ async function requestHelp(dest) {
       durationS,
       channel: config.help.channel,
       baseUrl: location.href,
+      keyCheck,
     }));
     const pending = { sentAt: Date.now(), label: dest.label };
     localStorage.setItem(PENDING_KEY, JSON.stringify(pending));
@@ -274,7 +279,12 @@ async function checkReplies() {
     const sinceS = newestReplyWindowStart(seen, Date.now());
     const fresh = (await poll(topics(config.help.channel).reply, String(sinceS)))
       .filter((m) => isNewerThanSeen(m, seen));
-    const last = fresh[fresh.length - 1];
+    // Nur Nachrichten mit gültiger Signatur (Familien-Passwort) zeigen.
+    const genuine = [];
+    for (const m of fresh) {
+      if (await verifyReply(config.help.replyKey, config.help.channel, m)) genuine.push(m);
+    }
+    const last = genuine[genuine.length - 1];
     const canShow = overlayState === null || overlayState === 'pending' || overlayState === 'reply';
     if (last && canShow && last.id !== shownReply?.id) showReply(last);
   } catch {
@@ -402,6 +412,7 @@ function reportRideStart(dest) {
   const durationS = durationFor(dest);
   sendQuietly(buildRideStart({
     person: config.help.person, dest, position, durationS, channel: config.help.channel, baseUrl: location.href,
+    keyCheck,
   }));
   saveRide(dest, position, durationS);
 }

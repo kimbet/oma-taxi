@@ -4,8 +4,10 @@ import {
   isValidChannel, topics, poll, publish, buildReply, parseRequestFromClick,
 } from './help.js';
 import { buildUberLink, resolveFormat, isValidCoordinate } from './uber-link.js';
+import { deriveReplyKey, keyCheck, signReply, verifyReply } from './secure.js';
 
 const CHANNEL_KEY = 'oma-taxi-reply-channel';
+const KEY_STORE = 'oma-taxi-reply-key'; // { channel, key }: abgeleiteter Schlüssel, nie das Passwort
 // Pro Durchlauf 2 Anfragen; ntfy.sh erlaubt im Schnitt etwa 1 pro 5 s.
 const POLL_MS = 30000;
 const $ = (id) => document.getElementById(id);
@@ -21,6 +23,55 @@ function getChannel() {
 }
 
 let channel = getChannel();
+// Prüfwert aus dem Link (k): passt das eingegebene Passwort zu Omas Handy?
+const expectedCheck = new URLSearchParams(location.hash.slice(1)).get('k') || '';
+let replyKey = null;
+
+function storedKey() {
+  try {
+    const entry = JSON.parse(localStorage.getItem(KEY_STORE));
+    return entry && entry.channel === channel && typeof entry.key === 'string' ? entry.key : null;
+  } catch {
+    return null;
+  }
+}
+
+async function matchesOma(key) {
+  return !expectedCheck || (await keyCheck(key)) === expectedCheck;
+}
+
+async function requireKey() {
+  const key = storedKey();
+  if (key && await matchesOma(key)) {
+    replyKey = key;
+    start();
+    return;
+  }
+  $('no-channel').hidden = true;
+  $('unlock').hidden = false;
+  if (key) $('unlock-status').textContent = 'Das Familien-Passwort wurde geändert. Bitte das neue eingeben.';
+  $('unlock-password').focus();
+}
+
+$('unlock-form').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const password = $('unlock-password').value;
+  const status = $('unlock-status');
+  status.classList.remove('error');
+  if (!password) return;
+  status.textContent = 'Prüfe …';
+  const key = await deriveReplyKey(password, channel);
+  if (!(await matchesOma(key))) {
+    status.classList.add('error');
+    status.textContent = 'Falsches Passwort.';
+    return;
+  }
+  localStorage.setItem(KEY_STORE, JSON.stringify({ channel, key }));
+  replyKey = key;
+  $('unlock-password').value = '';
+  $('unlock').hidden = true;
+  start();
+});
 
 function formatTime(seconds) {
   return new Date(seconds * 1000).toLocaleString('de-DE', {
@@ -80,8 +131,19 @@ async function refresh() {
       poll(topics(channel).reply, '24h'),
     ]);
     renderRequests(requests);
-    const last = replies[replies.length - 1];
+    const genuine = [];
+    let forged = 0;
+    for (const m of replies) {
+      if (await verifyReply(replyKey, channel, m)) genuine.push(m);
+      else forged++;
+    }
+    const last = genuine[genuine.length - 1];
     $('last-reply').textContent = last ? `Zuletzt gesendet (${formatTime(last.time)}): ${last.message}` : '';
+    // Nicht unterschriebene Nachrichten: jemand anderes kennt den Kanal-Code.
+    $('warning').hidden = forged === 0;
+    $('warning').textContent = `Achtung: ${forged} Nachricht${forged === 1 ? '' : 'en'} an Oma ohne gültige ` +
+      'Unterschrift (letzte 24 Stunden). Oma bekommt sie nicht zu sehen. Vermutlich kennt jemand Fremdes ' +
+      'den Kanal-Code: in Omas Einrichtung einen neuen erzeugen und neu abonnieren.';
   } catch (err) {
     $('requests').innerHTML = '';
     const p = document.createElement('p');
@@ -97,7 +159,7 @@ async function sendReply(text) {
   $('status').classList.remove('error');
   $('status').textContent = 'Sende …';
   try {
-    await publish(buildReply(channel, text));
+    await publish(buildReply(channel, text, await signReply(replyKey, channel, text)));
     $('status').textContent = 'Gesendet';
     $('reply-text').value = '';
     // ntfy.sh speichert Nachrichten mit kurzer Verzögerung, erst dann neu laden.
@@ -108,7 +170,10 @@ async function sendReply(text) {
   }
 }
 
+let started = false;
 function start() {
+  if (started) return;
+  started = true;
   $('no-channel').hidden = true;
   $('reply').hidden = false;
   document.querySelectorAll('[data-reply]').forEach((btn) => {
@@ -124,7 +189,7 @@ function start() {
 }
 
 if (channel) {
-  start();
+  requireKey();
 } else {
   $('no-channel').hidden = false;
   $('channel-save').addEventListener('click', () => {
@@ -135,6 +200,6 @@ if (channel) {
     }
     localStorage.setItem(CHANNEL_KEY, value);
     channel = value;
-    start();
+    requireKey();
   });
 }

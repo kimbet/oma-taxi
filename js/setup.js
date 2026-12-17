@@ -1,13 +1,21 @@
 // Einrichtungsseite für die Familie.
 
 import {
-  MAX_DESTINATIONS, loadStoredConfig, saveConfig, normalizeConfig, parseCoords, isUsable,
+  MAX_DESTINATIONS, loadStoredConfig, saveConfig, normalizeConfig, parseCoords, isUsable, exportableConfig, resetAll,
 } from './config.js';
 import { LINK_FORMATS, buildUberLink, resolveFormat } from './uber-link.js';
 import {
   isValidChannel, randomChannel, replyPageUrl, topics, publish, buildHelpRequest,
 } from './help.js';
 import { DEST_ICONS, icon as iconSvg } from './icons.js';
+import {
+  makeVerifier, checkPassword, deriveReplyKey, keyCheck as makeKeyCheck, MIN_PASSWORD_LENGTH,
+} from './secure.js';
+
+// Gespeicherter Stand und das Passwort dieser Sitzung (nur im Arbeitsspeicher,
+// damit beim Speichern der Antwort-Schlüssel neu abgeleitet werden kann).
+let stored = loadStoredConfig();
+let sessionPassword = null;
 
 const form = document.getElementById('form');
 const status = document.getElementById('status');
@@ -109,7 +117,7 @@ function updateHelpInfo() {
   if (!ok) return;
   document.getElementById('help-topic').textContent = topics(channel).help;
   const link = document.getElementById('reply-link');
-  link.href = replyPageUrl(location.href, channel);
+  link.href = replyPageUrl(location.href, channel, stored.help.channel === channel ? stored.help.keyCheck : '');
   link.textContent = 'Antwort-Seite öffnen';
 }
 
@@ -152,10 +160,15 @@ document.querySelectorAll('[data-copy]').forEach((btn) => {
 // damit der ganze Ablauf inkl. Antwort getestet werden kann.
 document.getElementById('help-test').addEventListener('click', async () => {
   const channel = form.channel.value.trim();
+  if (stored.help.channel !== channel || !stored.help.replyKey) {
+    setStatus('Bitte zuerst „Speichern“ drücken.', true);
+    return;
+  }
   const first = slots.map(readSlot).find(isUsable) ||
     { label: 'Testziel', address: '', lat: 52.5219, lng: 13.4132 };
   const request = buildHelpRequest({
     person: form.person.value.trim(), dest: first, position: null, channel, baseUrl: location.href,
+    keyCheck: stored.help.keyCheck,
   });
   request.title = `TEST: ${request.title}`;
   request.priority = 3;
@@ -222,15 +235,78 @@ function collect() {
   };
 }
 
-form.addEventListener('submit', (e) => {
+// ---------- Familien-Passwort ----------
+
+function updatePasswordHelp() {
+  document.getElementById('password-help').textContent = stored.security
+    ? 'Schützt diese Einrichtung und die Nachrichten an Oma. Leer lassen, um es nicht zu ändern.'
+    : `Bitte festlegen (mindestens ${MIN_PASSWORD_LENGTH} Zeichen, am besten ein kurzer Satz). Es schützt ` +
+      'diese Einrichtung, und Oma sieht nur Nachrichten, die mit diesem Passwort unterschrieben sind. ' +
+      'Du brauchst es einmal auf der Antwort-Seite.';
+}
+
+function showSetup() {
+  document.getElementById('lock').hidden = true;
+  document.getElementById('unlocked').hidden = false;
+  fillForm(stored);
+  updatePasswordHelp();
+}
+
+document.getElementById('unlock-form').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const input = document.getElementById('unlock-password');
+  const status = document.getElementById('unlock-status');
+  status.classList.remove('error');
+  status.textContent = 'Prüfe …';
+  if (await checkPassword(input.value, stored.security)) {
+    sessionPassword = input.value;
+    input.value = '';
+    status.textContent = '';
+    showSetup();
+  } else {
+    status.classList.add('error');
+    status.textContent = 'Falsches Passwort.';
+  }
+});
+
+document.getElementById('reset-all').addEventListener('click', () => {
+  if (!confirm('Wirklich alles löschen? Ziele, Telefonnummer, Kanal-Code und Passwort sind danach weg.')) return;
+  resetAll();
+  location.reload();
+});
+
+form.addEventListener('submit', async (e) => {
   e.preventDefault();
   const { errors, config } = collect();
+  const newPassword = form.password.value;
+  if (newPassword || form.password2.value) {
+    if (newPassword.length < MIN_PASSWORD_LENGTH) {
+      errors.push(`Das Passwort braucht mindestens ${MIN_PASSWORD_LENGTH} Zeichen.`);
+    } else if (newPassword !== form.password2.value) {
+      errors.push('Die beiden Passwörter sind verschieden.');
+    }
+  }
+  const password = newPassword || sessionPassword;
+  if (!password) errors.push(`Bitte ein Familien-Passwort festlegen (mindestens ${MIN_PASSWORD_LENGTH} Zeichen).`);
   if (errors.length) {
     setStatus(errors.join(' '), true);
     return;
   }
+  setStatus('Speichere …');
+  config.security = newPassword ? await makeVerifier(newPassword) : stored.security;
+  if (isValidChannel(config.help.channel)) {
+    config.help.replyKey = await deriveReplyKey(password, config.help.channel);
+    config.help.keyCheck = await makeKeyCheck(config.help.replyKey);
+  }
   saveConfig(config);
-  setStatus(`Gespeichert (${config.destinations.length} Ziel${config.destinations.length === 1 ? '' : 'e'})`);
+  stored = loadStoredConfig();
+  sessionPassword = password;
+  form.password.value = '';
+  form.password2.value = '';
+  updatePasswordHelp();
+  updateHelpInfo();
+  setStatus(`Gespeichert (${config.destinations.length} Ziel${config.destinations.length === 1 ? '' : 'e'}).` +
+    (newPassword ? ' Das neue Passwort gilt ab jetzt, auch auf der Antwort-Seite.' : ''));
 });
 
 for (const [value, text] of Object.entries(LINK_FORMATS)) {
@@ -240,7 +316,7 @@ form.linkFormat.addEventListener('change', () => slots.forEach(updatePreview));
 
 const backup = document.getElementById('backup');
 document.getElementById('backup-export').addEventListener('click', () => {
-  backup.value = JSON.stringify(loadStoredConfig(), null, 2);
+  backup.value = JSON.stringify(exportableConfig(loadStoredConfig()), null, 2);
   backup.select();
 });
 document.getElementById('backup-import').addEventListener('click', () => {
@@ -254,4 +330,9 @@ document.getElementById('backup-import').addEventListener('click', () => {
 });
 
 buildSlots();
-fillForm(loadStoredConfig());
+if (stored.security) {
+  document.getElementById('lock').hidden = false;
+  document.getElementById('unlock-password').focus();
+} else {
+  showSetup();
+}

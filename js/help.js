@@ -27,18 +27,20 @@ export function randomChannel(rng = globalThis.crypto) {
   return 'oma-' + Array.from(bytes, (b) => ALPHABET[b % ALPHABET.length]).join('');
 }
 
-export function replyPageUrl(baseUrl, channel) {
-  return new URL('antworten.html', baseUrl).href + '#t=' + channel;
+// keyCheck (k): Prüfwert zum Familien-Passwort, damit die Antwort-Seite ein
+// falsch eingegebenes Passwort sofort erkennt. Das Passwort selbst steht nie im Link.
+export function replyPageUrl(baseUrl, channel, keyCheck = '') {
+  return new URL('antworten.html', baseUrl).href + '#t=' + channel + (keyCheck ? '&k=' + keyCheck : '');
 }
 
 // Ziel und Standort stecken zusätzlich maschinenlesbar im Klick-Link
 // (Parameter r), damit die Antwort-Seite daraus einen Uber-Link bauen kann.
-function requestClick({ dest, position, channel, baseUrl }) {
+function requestClick({ dest, position, channel, baseUrl, keyCheck }) {
   const data = {
     d: { label: dest.label, address: dest.address || '', lat: dest.lat, lng: dest.lng },
     p: position ? { lat: position.lat, lng: position.lng } : null,
   };
-  return replyPageUrl(baseUrl, channel) + '&r=' + encodeURIComponent(JSON.stringify(data));
+  return replyPageUrl(baseUrl, channel, keyCheck) + '&r=' + encodeURIComponent(JSON.stringify(data));
 }
 
 function destLine(dest) {
@@ -68,9 +70,11 @@ function durationLine(durationS, nowMs) {
 }
 
 // Baut die Push-Nachricht an die Familie, wenn Oma um Hilfe bittet.
-export function buildHelpRequest({ person, dest, position, channel, baseUrl, durationS = null, nowMs = Date.now() }) {
+export function buildHelpRequest({
+  person, dest, position, channel, baseUrl, keyCheck = '', durationS = null, nowMs = Date.now(),
+}) {
   const lines = [destLine(dest), durationLine(durationS, nowMs), positionLine(position, 'unbekannt – bitte nachfragen')];
-  const click = requestClick({ dest, position, channel, baseUrl });
+  const click = requestClick({ dest, position, channel, baseUrl, keyCheck });
   return {
     topic: topics(channel).help,
     title: `${person || 'Oma'} möchte fahren`,
@@ -81,22 +85,25 @@ export function buildHelpRequest({ person, dest, position, channel, baseUrl, dur
   };
 }
 
-export function buildReply(channel, text) {
-  return { topic: topics(channel).reply, message: text };
+// signature: Tag aus signReply (js/secure.js). Omas App zeigt nur signierte Antworten.
+export function buildReply(channel, text, signature) {
+  return { topic: topics(channel).reply, message: text, tags: [signature] };
 }
 
 // ---------- Fahrten melden ----------
 // Omas App weiß nur, dass sie einen Ziel-Knopf gedrückt hat und Uber aufging.
 // Ob die Fahrt in Uber wirklich bestätigt wurde, kann sie nicht sehen.
 
-export function buildRideStart({ person, dest, position, durationS, channel, baseUrl, nowMs = Date.now() }) {
+export function buildRideStart({
+  person, dest, position, durationS, channel, baseUrl, keyCheck = '', nowMs = Date.now(),
+}) {
   const lines = [
     destLine(dest),
     durationLine(durationS, nowMs),
     positionLine(position, 'unbekannt'),
     'Uber ist geöffnet. Ob die Fahrt dort bestätigt wurde, zeigt nur Uber.',
   ];
-  const click = requestClick({ dest, position, channel, baseUrl });
+  const click = requestClick({ dest, position, channel, baseUrl, keyCheck });
   const actions = [{ action: 'view', label: 'Antworten', url: click }];
   if (position) actions.unshift({ action: 'view', label: 'Standort', url: mapsUrl(position) });
   return {
@@ -109,8 +116,8 @@ export function buildRideStart({ person, dest, position, durationS, channel, bas
   };
 }
 
-export function buildRideNotOpened({ person, dest, channel, baseUrl }) {
-  const click = requestClick({ dest, position: null, channel, baseUrl });
+export function buildRideNotOpened({ person, dest, channel, baseUrl, keyCheck = '' }) {
+  const click = requestClick({ dest, position: null, channel, baseUrl, keyCheck });
   return {
     topic: topics(channel).help,
     title: `Uber ist bei ${person || 'Oma'} nicht aufgegangen`,

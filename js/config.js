@@ -107,7 +107,7 @@ export function exportableConfig(cfg) {
 
 // „Passwort vergessen“: alle Daten dieser App auf dem Gerät löschen.
 export function resetAll() {
-  for (const key of [STORAGE_KEY, 'oma-taxi-pending', 'oma-taxi-ride', 'oma-taxi-reply-seen']) {
+  for (const key of [STORAGE_KEY, 'oma-taxi-pending', 'oma-taxi-ride', 'oma-taxi-reply-seen', 'oma-taxi-history']) {
     localStorage.removeItem(key);
   }
 }

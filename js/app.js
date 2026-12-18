@@ -11,6 +11,7 @@ import {
 } from './help.js';
 import { verifyReply } from './secure.js';
 import { icon } from './icons.js';
+import { HISTORY_KEY, addToHistory, parseHistory, formatWhen, searchPlaces } from './places.js';
 
 const LONG_PRESS_MS = 2000;
 const UBER_OPEN_TIMEOUT_MS = 4000;
@@ -38,6 +39,9 @@ const mode = helpReady && config.mode === 'familie' ? 'familie' : 'uber';
 // Fahrten an die Familie melden (Start, Ankunft). Braucht einen Kanal.
 const tracking = helpReady && config.help.reportRides;
 const usableDestinations = config.destinations.filter(isUsable);
+const linkFormat = resolveFormat(config.linkFormat, navigator);
+// Auf kleinen iPhones (SE) passen 3 letzte Fahrten ohne Scrollen, sonst 4.
+const HISTORY_SHOWN = window.innerHeight < 740 ? 3 : 4;
 
 // ---------- Startseite ----------
 
@@ -53,7 +57,6 @@ function render() {
     $('hint').textContent = `Knopf drücken. ${contactName} bekommt Bescheid und bestellt das Auto.`;
   }
 
-  const format = resolveFormat(config.linkFormat, navigator);
   for (const dest of destinations) {
     const a = document.createElement('a');
     a.className = 'btn btn-dest';
@@ -62,28 +65,41 @@ function render() {
     label.textContent = dest.label;
     if (dest.icon) a.append(icon(dest.icon));
     a.append(label, icon('chevron', 'chevron'));
-
-    if (mode === 'uber') {
-      a.href = buildUberLink(dest, format);
-      // Kein preventDefault: Ein echter Link-Klick ist der zuverlässigste Weg,
-      // damit das Handy die Uber-App öffnet.
-      a.addEventListener('click', () => {
-        showOpening(dest);
-        if (tracking) reportRideStart(dest);
-      });
-    } else {
-      a.href = '#';
-      a.addEventListener('click', (e) => {
-        e.preventDefault();
-        requestHelp(dest);
-      });
-    }
+    bindRide(a, dest);
     $('destinations').append(a);
   }
+
+  const other = document.createElement('span');
+  other.textContent = 'Andere Adresse';
+  $('other').replaceChildren(icon('search'), other);
+  $('other').hidden = false;
 
   if (config.contact.name || config.contact.phone) {
     setupCallLink($('call'));
     $('call').hidden = false;
+  }
+}
+
+// Ein Ziel-Knopf (Startseite, Suchtreffer oder letzte Fahrt) startet die Fahrt.
+function bindRide(a, dest) {
+  if (mode === 'uber') {
+    a.href = buildUberLink(dest, linkFormat);
+    // Kein preventDefault: Ein echter Link-Klick ist der zuverlässigste Weg,
+    // damit das Handy die Uber-App öffnet.
+    a.addEventListener('click', () => {
+      rememberRide(dest);
+      closeMore();
+      showOpening(dest);
+      if (tracking) reportRideStart(dest);
+    });
+  } else {
+    a.href = '#';
+    a.addEventListener('click', (e) => {
+      e.preventDefault();
+      rememberRide(dest);
+      closeMore();
+      requestHelp(dest);
+    });
   }
 }
 
@@ -491,7 +507,117 @@ async function confirmArrival() {
   }
 }
 
+// ---------- Andere Adresse und letzte Fahrten ----------
+// Eigener Bildschirm statt Pop-up: Suchfeld, Treffer, darunter die letzten Fahrten.
+// Der Verlauf bleibt auf dem Handy (localStorage) und geht nirgendwohin.
+
+function loadHistory() {
+  return parseHistory(localStorage.getItem(HISTORY_KEY));
+}
+
+function rememberRide(dest) {
+  if (config.demo) return;
+  localStorage.setItem(HISTORY_KEY, JSON.stringify(addToHistory(loadHistory(), dest, Date.now())));
+}
+
+function placeButton(place, sub) {
+  const a = document.createElement('a');
+  a.className = 'btn btn-place';
+  const text = document.createElement('span');
+  text.className = 'label';
+  const name = document.createElement('strong');
+  name.textContent = place.label;
+  text.append(name);
+  if (sub) {
+    const small = document.createElement('small');
+    small.textContent = sub;
+    text.append(small);
+  }
+  a.append(text, icon('chevron', 'chevron'));
+  bindRide(a, place);
+  return a;
+}
+
+function renderHistory() {
+  const list = loadHistory().slice(0, HISTORY_SHOWN);
+  const now = Date.now();
+  $('history-list').replaceChildren(...list.map((p) => placeButton(p, formatWhen(p.at, now))));
+  // Während Treffer angezeigt werden, ist kein Platz für den Verlauf.
+  $('history').hidden = list.length === 0 || $('search-results').childElementCount > 0;
+}
+
+function clearResults() {
+  $('search-results').replaceChildren();
+  $('search-status').textContent = '';
+  renderHistory();
+}
+
+function openMore() {
+  $('search-input').value = '';
+  clearResults();
+  $('more').hidden = false;
+  $('more').scrollTop = 0;
+}
+
+function closeMore() {
+  $('more').hidden = true;
+  $('search-input').blur();
+}
+
+// Ohne Standort: Mitte der eingerichteten Ziele, damit „Rathaus“ das Rathaus
+// in Omas Gegend findet und nicht irgendeines.
+function searchArea() {
+  const p = freshPosition();
+  if (p) return p;
+  const n = usableDestinations.length;
+  if (!n) return null;
+  return {
+    lat: usableDestinations.reduce((sum, d) => sum + d.lat, 0) / n,
+    lng: usableDestinations.reduce((sum, d) => sum + d.lng, 0) / n,
+  };
+}
+
+let searching = false;
+async function runSearch(e) {
+  e.preventDefault();
+  const query = $('search-input').value.trim();
+  if (searching) return;
+  if (!query) {
+    $('search-status').textContent = 'Bitte zuerst oben eine Adresse eintippen.';
+    return;
+  }
+  searching = true;
+  $('search-button').disabled = true;
+  $('search-input').blur(); // Tastatur weg, damit die Treffer sichtbar sind
+  $('search-results').replaceChildren();
+  $('search-status').textContent = 'Suche …';
+  try {
+    const places = await searchPlaces(query, searchArea());
+    $('search-status').textContent = places.length
+      ? 'Auf das richtige Ziel tippen:'
+      : 'Nichts gefunden. Bitte anders schreiben, zum Beispiel mit Ort.';
+    $('search-results').replaceChildren(...places.map((p) => placeButton(p, p.address)));
+  } catch {
+    $('search-status').textContent = 'Suche hat nicht geklappt. Bitte später nochmal.';
+  } finally {
+    renderHistory();
+    // Der Kartendienst erlaubt höchstens eine Suche pro Sekunde.
+    setTimeout(() => {
+      searching = false;
+      $('search-button').disabled = false;
+    }, 1100);
+  }
+}
+
 // ---------- Bedienelemente ----------
+
+$('other').addEventListener('click', openMore);
+$('more-back').append(icon('back'), document.createTextNode('Zurück'));
+$('more-back').addEventListener('click', closeMore);
+$('search-form').addEventListener('submit', runSearch);
+$('search-input').addEventListener('input', () => {
+  if (!$('search-input').value.trim()) clearResults();
+});
 
 $('ask-icon').append(icon('check'));
 $('arrived-yes').addEventListener('click', confirmArrival);

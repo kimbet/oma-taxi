@@ -30,6 +30,9 @@
 
     <nav id="destinations" class="destinations" aria-label="Ziele"></nav>
 
+    <!-- Öffnet „Andere Adresse“ mit Suche und letzten Fahrten -->
+    <button id="other" class="btn btn-other" type="button" hidden></button>
+
     <a id="call" class="btn btn-call" hidden></a>
 
     <section id="not-configured" class="not-configured" hidden>
@@ -40,6 +43,22 @@
 
   <!-- Für die Familie: 2 Sekunden gedrückt halten öffnet die Einrichtung -->
   <button id="settings" class="settings" type="button" aria-label="Einrichten (2 Sekunden gedrückt halten)"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="3"/><circle cx="12" cy="12" r="7"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9 7 7M17 17l2.1 2.1M4.9 19.1 7 17M17 7l2.1-2.1"/></svg></button>
+
+  <!-- Andere Adresse: Suchfeld, Treffer und letzte Fahrten -->
+  <section id="more" class="more" hidden aria-labelledby="more-title">
+    <button id="more-back" class="btn btn-back" type="button"></button>
+    <h2 id="more-title">Wohin möchtest du?</h2>
+    <form id="search-form" class="search" autocomplete="off">
+      <input id="search-input" type="search" enterkeyhint="search" placeholder="Adresse" aria-label="Adresse oder Name des Ziels">
+      <button id="search-button" class="btn btn-search" type="submit">Suchen</button>
+    </form>
+    <p id="search-status" class="more-status" aria-live="polite"></p>
+    <div id="search-results" class="place-list"></div>
+    <section id="history" class="history" hidden>
+      <h3>Letzte Fahrten</h3>
+      <div id="history-list" class="place-list"></div>
+    </section>
+  </section>
 
   <div id="overlay" class="overlay" hidden aria-live="polite">
     <div id="overlay-icon" class="overlay-icon" aria-hidden="true"></div>

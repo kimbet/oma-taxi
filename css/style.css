@@ -138,6 +138,83 @@ body.home h1 {
 
 .not-configured { font-size: 1.4rem; color: var(--muted); }
 
+/* „Andere Adresse“: heller als die Ziele, damit die festen Ziele Vorrang haben */
+.btn-other {
+  justify-content: flex-start;
+  gap: 1rem;
+  min-height: 3.6rem;
+  padding: 0.5rem 1.25rem;
+  background: var(--surface);
+  border: 2px solid var(--ink);
+  color: var(--ink);
+  font-size: 1.55rem;
+}
+.btn-other .icon { font-size: 1.8rem; stroke-width: 2; }
+
+/* ---------- Andere Adresse und letzte Fahrten ---------- */
+
+.more {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  padding:
+    max(1rem, env(safe-area-inset-top)) 1rem
+    max(1rem, env(safe-area-inset-bottom));
+  background: var(--bg);
+}
+.btn-back {
+  align-self: flex-start;
+  gap: 0.3rem;
+  min-height: 2.8rem;
+  padding: 0.4rem 1.1rem 0.4rem 0.6rem;
+  background: var(--surface);
+  border-color: var(--line-strong);
+  color: var(--ink);
+  font-size: 1.3rem;
+}
+.btn-back .icon { font-size: 1.4rem; stroke-width: 2; }
+.more h2 { margin: 0.25rem 0.25rem 0; font-size: 2rem; line-height: 1.15; letter-spacing: -0.02em; }
+.search { display: flex; gap: 0.5rem; }
+.search input {
+  flex: 1;
+  min-width: 0;
+  min-height: 3.6rem;
+  padding: 0.5rem 0.9rem;
+  border: 2px solid var(--ink);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+  font-size: 1.4rem;
+  -webkit-appearance: none;
+  appearance: none;
+}
+.search input::placeholder { color: var(--muted); opacity: 1; }
+.btn-search { flex: none; min-height: 3.6rem; padding: 0 1.1rem; background: var(--ink); color: #fff; font-size: 1.4rem; }
+.btn-search:disabled { opacity: 0.4; }
+.more-status { margin: 0 0.25rem; font-size: 1.2rem; line-height: 1.3; color: var(--muted); }
+.more-status:empty { display: none; }
+.history h3 { margin: 0.4rem 0.25rem 0.6rem; font-size: 1.3rem; font-weight: 600; color: var(--muted); }
+.place-list { display: flex; flex-direction: column; gap: 0.6rem; }
+.place-list:empty { display: none; }
+.btn-place {
+  justify-content: flex-start;
+  gap: 0.75rem;
+  min-height: 4rem;
+  padding: 0.55rem 1.1rem;
+  background: var(--ink);
+  color: #fff;
+  text-align: left;
+}
+.btn-place .label { flex: 1; min-width: 0; display: flex; flex-direction: column; line-height: 1.2; }
+.btn-place strong { font-size: 1.55rem; font-weight: 600; overflow-wrap: anywhere; }
+.btn-place small { margin-top: 0.1rem; font-size: 1.05rem; font-weight: 400; color: rgba(255, 255, 255, 0.72); }
+.btn-place .chevron { font-size: 1.4rem; opacity: 0.45; stroke-width: 2; }
+
 .btn-small {
   min-height: 3rem;
   padding: 0.5rem 1.5rem;
@@ -214,16 +291,23 @@ body.home h1 {
 
 /* Kleine iPhones (SE/8: 375×667): alles ohne Scrollen sichtbar */
 @media (max-height: 740px) {
-  body.home main { gap: 0.6rem; }
+  body.home main { gap: 0.5rem; }
   body.home h1 { font-size: 1.65rem; margin-top: 0.25rem; }
   .hint { font-size: 1.1rem; }
-  .destinations { gap: 0.6rem; }
-  .btn-dest { min-height: 4rem; font-size: 1.65rem; padding: 0.6rem 1rem; }
+  .destinations { gap: 0.5rem; }
+  .btn-dest { min-height: 3.4rem; font-size: 1.65rem; padding: 0.5rem 1rem; }
   .btn-dest .icon { font-size: 1.9rem; }
   .btn-call { min-height: 3.6rem; font-size: 1.45rem; }
+  .btn-other { min-height: 2.8rem; font-size: 1.4rem; padding: 0.25rem 1rem; }
+  .btn-other .icon { font-size: 1.6rem; }
+  .more { gap: 0.6rem; }
+  .more h2 { font-size: 1.65rem; }
+  .btn-place { min-height: 3.6rem; padding: 0.45rem 1rem; }
+  .btn-place strong { font-size: 1.4rem; }
+  .btn-place small { font-size: 1rem; }
   .ask { min-height: 3.8rem; padding: 0.4rem 0.4rem 0.4rem 0.9rem; }
   /* Während einer Fahrt braucht die Ankunfts-Frage Platz */
-  body.riding .btn-dest { min-height: 3rem; font-size: 1.55rem; }
+  body.riding .btn-dest { min-height: 2.8rem; font-size: 1.5rem; padding-top: 0.3rem; padding-bottom: 0.3rem; }
   .ask-question { font-size: 1.4rem; }
   .ask-sub { font-size: 1rem; }
   .btn-yes { min-height: 3rem; min-width: 4.8rem; font-size: 1.45rem; }

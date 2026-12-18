@@ -11,7 +11,7 @@ bestellt dann und antwortet, und die Antwort erscheint groß auf Omas Bildschirm
 
 | Seite | Für wen | Zweck |
 |---|---|---|
-| `index.html` | Oma | Ziel-Knöpfe und Anruf-Knopf |
+| `index.html` | Oma | Ziel-Knöpfe, „Andere Adresse“ mit letzten Fahrten, Anruf-Knopf |
 | `einrichten.html` | Familie | Ziele, Telefonnummer und Hilferuf einrichten (auf Omas Handy!) |
 | `antworten.html` | Familie | Hilferufe sehen und antworten (öffnet sich per Tipp auf die Push-Nachricht) |
 
@@ -48,6 +48,21 @@ bestellt dann und antwortet, und die Antwort erscheint groß auf Omas Bildschirm
 - [ ] Fahrt melden: Kommt beim Drücken eines Ziels „Oma bestellt eine Fahrt“ mit
       Standort und Fahrtzeit? Kommt am Ziel „Oma ist angekommen“ (App dort öffnen
       oder bei „Bist du angekommen?“ auf „Ja“ tippen)?
+- [ ] „Andere Adresse“: Findet die Suche Orte in Omas Gegend? Kommt Oma mit dem
+      Eintippen zurecht? Erscheint die Fahrt danach unter „Letzte Fahrten“?
+
+## Andere Adresse und letzte Fahrten
+
+Unter den festen Zielen gibt es den Knopf **„Andere Adresse“**. Er öffnet einen
+eigenen Bildschirm mit einem großen Suchfeld. Oma tippt die Adresse oder den Namen
+(„Rathaus“) ein und dann auf „Suchen“. Sie bekommt bis zu drei Treffer, und ein Tipp
+auf den richtigen öffnet Uber, genau wie bei den festen Zielen. Gesucht wird
+bevorzugt in Omas Gegend (Standort, sonst die Mitte der eingerichteten Ziele).
+
+Darunter stehen die **letzten Fahrten** (3 auf kleinen iPhones, sonst 4) mit Tag und
+Uhrzeit. Ein Tipp bestellt dieselbe Fahrt noch einmal. Der Verlauf liegt nur auf
+Omas Handy (höchstens 8 Orte), kommt nicht in die Sicherung und wird bei
+„Alles zurücksetzen“ gelöscht.
 
 ## Fahrten melden: was geht und was nicht
 
@@ -104,7 +119,8 @@ Wird beim ersten Speichern in der Einrichtung festgelegt (mindestens 8 Zeichen).
 Adressen, Telefonnummer und Kanal-Code liegen nur im Speicher von Omas Handy, nicht
 im Code. Hilferufe (Ziel, ggf. Standort) laufen über den öffentlichen Dienst
 ntfy.sh. Wer den Kanal-Code kennt, kann mitlesen, deshalb ist er lang und zufällig.
-Die Adresssuche fragt OpenStreetMap (Nominatim). Für die Fahrtzeit gehen Omas
+Die Adresssuche (Einrichtung und „Andere Adresse“) schickt den Suchtext und die
+ungefähre Gegend an OpenStreetMap (Nominatim), nur beim Tippen auf „Suchen“. Für die Fahrtzeit gehen Omas
 Standort und das Ziel an den freien Routendienst OSRM (router.project-osrm.org).
 
 ntfy.sh erlaubt pro Gerät im Schnitt etwa eine Anfrage alle 5 Sekunden. Omas App

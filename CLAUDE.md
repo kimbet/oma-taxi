@@ -11,7 +11,7 @@ begründen und Lernpunkte nennen.
   gegen die AGB und Omas Konto könnte gesperrt werden.
 - **Keine persönlichen Daten im Code.** Adressen und Telefonnummer liegen nur im
   localStorage des Geräts (`js/config.js`). Der Code soll öffentlich hostbar sein.
-- **Senioren-UX:** Schrift ≥ 1.3rem auf der Startseite, Knöpfe groß, max. 4 Ziele,
+- **Senioren-UX:** Schrift ≥ 1.3rem auf der Startseite, Knöpfe groß, max. 4 Ziele (plus heller Knopf „Andere Adresse“),
   keine Pop-ups, keine Rückfragen, keine Scroll-Pflicht. Einrichtung ist versteckt
   (Zahnrad 2 s gedrückt halten oder `einrichten.html` direkt).
 - Kein Build-Schritt, kein Framework: reines HTML/CSS/JS (ES-Module).
@@ -53,6 +53,10 @@ Safari** unterstützen: kein `Object.hasOwn`, kein `Array.prototype.at`, kein
 - `js/secure.js`: Familien-Passwort (PBKDF2-Prüfwert für die Einrichtung) und HMAC-Signatur
   der Antworten (Tag `sig1-<zeit>-<sig>`). Omas App zeigt nur signierte Antworten; ohne
   `help.replyKey` ist der Hilferuf aus. Nie das Passwort speichern, nie in die Sicherung.
+- **Andere Adresse / Letzte Fahrten** (`js/places.js`, Bildschirm `#more` in `index.html`):
+  Suche über Nominatim nur beim Tippen auf „Suchen“ (Nutzungsregeln: max. 1/s, kein
+  Autocomplete), höchstens 3 Treffer. Verlauf in `oma-taxi-history` (max. 8, angezeigt 3/4).
+  Alle Ziel-Knöpfe laufen über `bindRide()` in `app.js` (Uber-Link bzw. Hilferuf + Verlauf).
 - `js/icons.js`: Linien-Symbole als SVG. Alte Emoji-Einstellungen werden beim Laden umgestellt
 - `sw.js`: Offline-Cache (network-first). Bei neuen Dateien `SHELL` und `CACHE` anpassen
 - `tests/`: `npm test` (node:test, kein npm install nötig)
@@ -73,5 +77,6 @@ GitHub Pages aus `main` (Repo `kimbet/oma-taxi`, öffentlich): https://kimbet.gi
 - [x] Hosting per GitHub Pages
 - [x] Fahrten melden (Start, Ankunft, Uber nicht aufgegangen), E2E mit simuliertem Standort
 - [x] Familien-Passwort: Einrichtung gesperrt, Antworten signiert
+- [x] Ankunft als Frage auf der Startseite; „Andere Adresse“ mit Suche und letzten Fahrten
 - [ ] **Senden aus dem Browser wieder ermöglichen** (ntfy.sh blockiert fremde Websites)
 - [ ] Auf Omas echtem iPhone testen (Checkliste in README.md), Link-Format und Modus festlegen

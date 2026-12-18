@@ -2,7 +2,7 @@
 // Strategie "network first": immer die neueste Version laden, bei fehlendem
 // Netz aus dem Cache. Bei Änderungen an der Dateiliste CACHE hochzählen.
 
-const CACHE = 'oma-taxi-v5';
+const CACHE = 'oma-taxi-v6';
 const SHELL = [
   './',
   'index.html',

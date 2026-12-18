@@ -47,7 +47,7 @@ bestellt dann und antwortet, und die Antwort erscheint groß auf Omas Bildschirm
       mitschicken“ ausschalten.
 - [ ] Fahrt melden: Kommt beim Drücken eines Ziels „Oma bestellt eine Fahrt“ mit
       Standort und Fahrtzeit? Kommt am Ziel „Oma ist angekommen“ (App dort öffnen
-      oder „Ich bin angekommen“ drücken)?
+      oder bei „Bist du angekommen?“ auf „Ja“ tippen)?
 
 ## Fahrten melden: was geht und was nicht
 
@@ -57,8 +57,9 @@ Wenn „Fahrten melden“ eingeschaltet ist, schickt Omas App an das ntfy-Thema:
   Ankunftszeit (OpenStreetMap-Routing, ohne Verkehr und ohne Wartezeit aufs Auto).
 - **Wenn Uber nicht aufgeht:** eine Warnung, damit du anrufen oder bestellen kannst.
 - **Bei Ankunft:** wenn Oma die App am Ziel öffnet (automatisch, Umkreis 300 m)
-  oder auf „Ich bin angekommen“ drückt. Der Knopf erscheint während der Fahrt
-  oben auf der Startseite und verschwindet nach der Meldung oder nach 4 Stunden.
+  oder bei der Frage „Bist du angekommen?“ auf „Ja“ tippt. Die Frage steht während
+  der Fahrt oben auf der Startseite (kein Fenster, das weggeklickt werden muss),
+  zeigt nach dem Tippen kurz „Danke“ und verschwindet dann, sonst nach 4 Stunden.
 
 Grenzen: Die App sieht nicht, ob die Fahrt in Uber wirklich bestätigt wurde, und
 eine Web-App darf auf dem iPhone im Hintergrund nicht den Standort verfolgen.

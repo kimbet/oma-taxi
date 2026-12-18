@@ -18,8 +18,15 @@
     <h1>Wohin möchtest du fahren?</h1>
     <p id="hint" class="hint">Knopf drücken. Dann in Uber auf <strong>„Bestätigen“</strong> tippen.</p>
 
-    <!-- Während einer Fahrt: ein Druck meldet der Familie die Ankunft -->
-    <button id="arrived" class="btn btn-arrived" type="button" hidden></button>
+    <!-- Während einer Fahrt: eine Frage, ein Tipp auf „Ja“ meldet der Familie die Ankunft -->
+    <section id="arrived" class="ask" hidden aria-live="polite">
+      <span id="ask-icon" class="ask-icon" hidden></span>
+      <div class="ask-text">
+        <p id="ask-question" class="ask-question">Bist du angekommen?</p>
+        <p id="ride-dest" class="ask-sub"></p>
+      </div>
+      <button id="arrived-yes" class="btn btn-yes" type="button">Ja</button>
+    </section>
 
     <nav id="destinations" class="destinations" aria-label="Ziele"></nav>
 

@@ -46,7 +46,8 @@ Safari** unterstützen: kein `Object.hasOwn`, kein `Array.prototype.at`, kein
 - **Fahrten melden** (`help.reportRides`, Standard an): Ziel-Knopf → „bestellt eine Fahrt“
   (Standort, Fahrtzeit über OSRM, vorab beim Öffnen geholt, weil das iPhone danach sofort zu
   Uber wechselt; Senden mit `keepalive`). Uber nicht aufgegangen → Warnung. Ankunft: App am
-  Ziel geöffnet (300 m) oder Knopf „Ich bin angekommen“. Aktive Fahrt in `oma-taxi-ride`.
+  Ziel geöffnet (300 m) oder Frage „Bist du angekommen?“ → „Ja“ (Karte auf der Startseite,
+  kein Overlay; danach kurz „Danke“). Aktive Fahrt in `oma-taxi-ride`.
 - `js/uber-link.js`: Deeplink-Bau, reine Funktionen. Formate `ul`, `scheme`, `looking`, `auto`
 - `js/config.js`: Laden, Speichern und Validieren der Einstellungen
 - `js/secure.js`: Familien-Passwort (PBKDF2-Prüfwert für die Einrichtung) und HMAC-Signatur

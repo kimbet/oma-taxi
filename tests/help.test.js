@@ -165,7 +165,7 @@ test('Ankunft: automatisch erkannt oder per Knopf', () => {
   assert.match(auto.click, /maps\?q=52\.5219,13\.4132/);
   const button = buildRideArrived({ person: '', ride, position: null, how: 'button', channel });
   assert.equal(button.title, 'Oma ist angekommen');
-  assert.match(button.message, /„Ich bin angekommen“ gedrückt/);
+  assert.match(button.message, /„Bist du angekommen\?“ auf „Ja“ getippt/);
   assert.equal(button.click, undefined);
   assert.ok(noEmoji(auto.message + button.message));
 });

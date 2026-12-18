@@ -25,6 +25,7 @@ const RIDE_KEY = 'oma-taxi-ride';
 const RIDE_MAX_AGE_MS = 4 * 60 * 60 * 1000;
 const RIDE_MIN_AGE_UNKNOWN_START_MS = 3 * 60 * 1000;
 const POSITION_MAX_AGE_MS = 10 * 60 * 1000;
+const ARRIVED_SHOW_MS = 6000;
 
 const config = loadConfig();
 const $ = (id) => document.getElementById(id);
@@ -106,7 +107,6 @@ let currentDest = null;
 // Symbol über dem Text: Ladekreis beim Warten, sonst ein Linien-Symbol.
 const OVERLAY_ICONS = {
   opening: 'spinner', sending: 'spinner', notopened: 'alert', error: 'alert', pending: 'check', reply: 'message',
-  arrived: 'check',
 };
 
 function setOverlay(state, { title, sub = '', help = false, call = false }) {
@@ -121,7 +121,7 @@ function setOverlay(state, { title, sub = '', help = false, call = false }) {
   $('overlay-help').hidden = !help;
   $('overlay-call').hidden = !(call && config.contact.phone);
   $('overlay-close').hidden = state === 'sending';
-  $('overlay-close').textContent = state === 'reply' || state === 'arrived' ? 'OK' : 'Zurück';
+  $('overlay-close').textContent = state === 'reply' ? 'OK' : 'Zurück';
   $('overlay').hidden = false;
 }
 
@@ -381,6 +381,8 @@ function saveRide(dest, position, durationS) {
     startedAtDest: isAtDestination(position, dest),
   };
   localStorage.setItem(RIDE_KEY, JSON.stringify(ride));
+  clearTimeout(askTimer);
+  askState = 'ask';
   renderRide();
 }
 
@@ -389,12 +391,47 @@ function clearRide() {
   renderRide();
 }
 
+// Ankunfts-Frage auf der Startseite statt eines Fensters mit „OK“:
+// ask → („Ja“) → sending → done (verschwindet nach ein paar Sekunden) oder error.
+let askState = 'ask';
+let askTimer;
+
+function setAsk(state, ride) {
+  askState = state;
+  // Kurze Texte: alles muss auf den kleinsten Bildschirm passen, der Anruf-Knopf bleibt sichtbar.
+  const texts = {
+    ask: ['Bist du angekommen?', ride ? `Fahrt: ${ride.dest.label}` : ''],
+    sending: ['Bist du angekommen?', 'Wird gesendet …'],
+    done: [`Danke. ${contactName} weiß Bescheid.`, ''],
+    error: ['Bist du angekommen?', 'Nicht geklappt. Nochmal tippen.'],
+  };
+  $('arrived').className = `ask ask-${state}`;
+  $('ask-question').textContent = texts[state][0];
+  $('ride-dest').textContent = texts[state][1];
+  $('ask-icon').hidden = state !== 'done';
+  const yes = $('arrived-yes');
+  yes.hidden = state === 'done';
+  yes.disabled = state === 'sending';
+}
+
 function renderRide() {
   const ride = tracking ? loadRide() : null;
-  $('arrived').hidden = !ride;
-  document.body.classList.toggle('riding', Boolean(ride));
-  $('hint').hidden = Boolean(ride) || usableDestinations.length === 0;
-  if (ride) $('ride-dest').textContent = `Fahrt: ${ride.dest.label}`;
+  const visible = Boolean(ride) || askState === 'done';
+  $('arrived').hidden = !visible;
+  document.body.classList.toggle('riding', visible);
+  $('hint').hidden = visible || usableDestinations.length === 0;
+  if (ride && askState === 'ask') setAsk('ask', ride);
+}
+
+// Kurz „Danke“ zeigen, dann verschwindet die Frage von selbst.
+function showArrived() {
+  setAsk('done');
+  clearRide();
+  clearTimeout(askTimer);
+  askTimer = setTimeout(() => {
+    askState = 'ask';
+    renderRide();
+  }, ARRIVED_SHOW_MS);
 }
 
 function sendQuietly(message) {
@@ -431,7 +468,7 @@ async function updateLocation() {
     const ride = loadRide();
     if (ride && mayCountAsArrival(ride, position)) {
       await publish(arrivedMessage(ride, position, 'auto'));
-      clearRide();
+      showArrived();
     }
     await prefetchDurations();
   } catch {
@@ -443,29 +480,21 @@ async function updateLocation() {
 
 async function confirmArrival() {
   const ride = loadRide();
-  if (!ride || overlayState === 'sending') return;
-  setOverlay('sending', { title: `${contactName} bekommt Bescheid …` });
+  if (!ride || askState === 'sending') return;
+  setAsk('sending', ride);
   const position = freshPosition() || await refreshPosition();
   try {
     await publish(arrivedMessage(ride, position, 'button'));
-    clearRide();
-    setOverlay('arrived', { title: `${contactName} weiß, dass du angekommen bist.` });
+    showArrived();
   } catch {
-    setOverlay('error', {
-      title: 'Das hat leider nicht geklappt.',
-      sub: config.contact.phone ? `Bitte ${contactName} anrufen.` : 'Bitte später noch einmal versuchen.',
-      call: true,
-    });
+    setAsk('error', ride);
   }
 }
 
 // ---------- Bedienelemente ----------
 
-const arrivedText = document.createElement('span');
-arrivedText.className = 'label';
-arrivedText.innerHTML = '<strong>Ich bin angekommen</strong><small id="ride-dest"></small>';
-$('arrived').replaceChildren(icon('check'), arrivedText);
-$('arrived').addEventListener('click', confirmArrival);
+$('ask-icon').append(icon('check'));
+$('arrived-yes').addEventListener('click', confirmArrival);
 
 $('overlay-help').textContent = `${contactName} soll bestellen`;
 $('overlay-help').addEventListener('click', () => currentDest && requestHelp(currentDest));

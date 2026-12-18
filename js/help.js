@@ -128,12 +128,12 @@ export function buildRideNotOpened({ person, dest, channel, baseUrl, keyCheck = 
   };
 }
 
-// how: 'auto' = am Zielort erkannt, 'button' = Oma hat „Ich bin angekommen“ gedrückt.
+// how: 'auto' = am Zielort erkannt, 'button' = Oma hat bei „Bist du angekommen?“ auf „Ja“ getippt.
 export function buildRideArrived({ person, ride, position, how, channel, nowMs = Date.now() }) {
   const lines = [
     destLine(ride.dest),
     `Losgefahren gegen ${clock(ride.startedAt)} Uhr, Ankunft gemeldet um ${clock(nowMs)} Uhr`,
-    how === 'button' ? 'Sie hat „Ich bin angekommen“ gedrückt.' : 'Automatisch erkannt: Ihr Handy ist am Zielort.',
+    how === 'button' ? 'Sie hat bei „Bist du angekommen?“ auf „Ja“ getippt.' : 'Automatisch erkannt: Ihr Handy ist am Zielort.',
   ];
   if (position) lines.push(positionLine(position, ''));
   return {

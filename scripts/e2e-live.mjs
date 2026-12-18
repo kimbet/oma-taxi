@@ -195,17 +195,17 @@ async function main() {
       const found = (await helpMessages()).filter((m) => m.title.includes(text));
       return found.length ? found[found.length - 1] : null;
     }, what, 40000, 5000);
-    await waitFor(() => oma.evaluate(`!document.getElementById('arrived').hidden`), 'Knopf „Ich bin angekommen“');
-    await oma.evaluate(`document.getElementById('arrived').click(); true`);
-    await waitFor(() => oma.evaluate(`document.getElementById('overlay-title').textContent.includes('angekommen')`),
+    await waitFor(() => oma.evaluate(`!document.getElementById('arrived').hidden`), 'Frage „Bist du angekommen?“');
+    await oma.evaluate(`document.getElementById('arrived-yes').click(); true`);
+    await waitFor(() => oma.evaluate(`document.getElementById('ask-question').textContent.includes('weiß Bescheid')`),
       'Bestätigung der Ankunft bei Oma').catch(async (err) => {
-      throw new Error(`${err.message} (angezeigt: „${await oma.evaluate(`document.getElementById('overlay-title').textContent`)}“)`);
+      throw new Error(`${err.message} (angezeigt: „${await oma.evaluate(`document.getElementById('ask-question').textContent`)}“)`);
     });
+    if (!(await oma.evaluate(`document.getElementById('overlay').hidden`))) throw new Error('Ankunft öffnet ein Fenster statt der Frage');
     const byButton = await waitForHelpMessage('ist angekommen', 'Ankunftsmeldung (Knopf)');
-    if (!byButton.message.includes('gedrückt')) throw new Error(`Unerwartete Meldung: ${byButton.message}`);
-    log('✓ Ankunft per Knopf gemeldet');
-    await oma.evaluate(`document.getElementById('overlay-close').click(); true`);
-    if (!(await oma.evaluate(`document.getElementById('arrived').hidden`))) throw new Error('Knopf bleibt nach Ankunft sichtbar');
+    if (!byButton.message.includes('getippt')) throw new Error(`Unerwartete Meldung: ${byButton.message}`);
+    log('✓ Ankunft per „Ja“ gemeldet');
+    await waitFor(() => oma.evaluate(`document.getElementById('arrived').hidden`), 'Frage verschwindet nach der Ankunft', 15000);
 
     // 7) Modus „uber“ mit Standort: Start melden, dann am Ziel automatisch Ankunft
     const version = await (await fetch(`http://127.0.0.1:${PORT}/json/version`)).json();
